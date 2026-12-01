@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#070B14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>PATHRAKSHA — Smart Road Hazard Network</title>
+
+    <!-- Embedded PWA Manifest for Android Home Screen Installation -->
+<!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        navy: {
+                            950: '#070B14',
+                            900: '#0B1120',
+                            850: '#0F172A'
+                        },
+                        surface: {
+                            950: '#090D16',
+                            900: '#111827',
+                            850: '#161F33',
+                            800: '#1E293B'
+                        }
+                    },
+                    boxShadow: {
+                        'glow-lime': '0 0 24px -4px rgba(132, 204, 22, 0.35)',
+                        'glow-amber': '0 0 24px -4px rgba(245, 158, 11, 0.35)',
+                        'glow-red': '0 0 28px -4px rgba(239, 68, 68, 0.45)'
+                    },
+                    animation: {
+                        'pulse-ring': 'pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite',
+                        'radar-sweep': 'radarSweep 4s linear infinite'
+                    },
+                    keyframes: {
+                        pulseRing: {
+                            '0%': { transform: 'scale(0.85)', opacity: '0.85' },
+                            '75%, 100%': { transform: 'scale(1.85)', opacity: '0' }
+                        },
+                        radarSweep: {
+                            '0%': { transform: 'rotate(0deg)' },
+                            '100%': { transform: 'rotate(360deg)' }
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        html, body {
+            background-color: #04070D;
+            color: #F8FAFC;
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Clean mobile scrollbar inside #app-content */
+        #app-content::-webkit-scrollbar {
+            width: 4px;
+        }
+        #app-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #app-content::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 9999px;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center bg-[#04070D] font-sans antialiased">
+
+    <!-- CENTERED MOBILE APP SHELL (Android Viewport max-w-430px, 100dvh flex column) -->
+    <div id="app-shell" class="relative w-full max-w-[430px] h-[100dvh] bg-navy-950 border-x border-surface-800/80 flex flex-col overflow-hidden shadow-2xl">
+
+        <!-- TOP STICKY APP BAR -->
+        <header class="flex-shrink-0 z-40 px-4 py-3 bg-navy-950/95 backdrop-blur-md border-b border-surface-800/80 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <!-- Back Button (Visible on secondary tabs) -->
+                <button id="header-back-btn" type="button" onclick="App.goBack()" aria-label="Go back" class="hidden w-8 h-8 rounded-xl bg-surface-900 border border-surface-800 flex items-center justify-center text-slate-300 hover:text-lime-400 active:scale-95 transition shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+
+                <!-- Custom PATHRAKSHA Shield-Road SVG Emblem -->
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-lime-400/20 to-navy-900 border border-lime-400/40 flex items-center justify-center shadow-glow-lime shrink-0">
+                    <svg class="w-5 h-5 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 17l2-10"/>
+                        <path d="M15 17l-2-10"/>
+                        <path d="M12 9v2"/>
+                        <path d="M12 14v2"/>
+                    </svg>
+                </div>
+
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.1</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
+                </div>
+            </div>
+
+            <!-- System Status Pill -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-900 border border-surface-800 shrink-0">
+                <span class="w-2 h-2 rounded-full bg-lime-400 animate-pulse"></span>
+                <span class="text-[9px] font-mono font-bold text-lime-400 uppercase">Safety Net</span>
+            </div>
+        </header>
+
+        <!-- NON-BLOCKING TOAST NOTIFICATION BANNER -->
+        <div id="toast-banner" class="hidden absolute top-16 left-3 right-3 z-50 px-3.5 py-2.5 rounded-xl bg-surface-900 border border-lime-400/50 shadow-xl flex items-center justify-between gap-2 text-xs font-semibold text-white transition-all">
+            <span id="toast-message" class="leading-snug">Notification</span>
+            <button type="button" onclick="App.hideToast()" class="text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
+        </div>
+
+        <!-- SCROLLABLE MAIN CONTENT AREA (Only this area scrolls; bottom nav stays pinned) -->
+        <main id="app-content" class="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
+
+            <!-- =====================================================================
+                 SCREEN 1: HOME DASHBOARD
+                 ===================================================================== -->
+            <section id="screen-home" class="space-y-4">
+                <!-- Road Safety System Header & Hardware Standby Telemetry -->
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">Road Safety System</span>
+                    <span id="home-gps-chip" class="text-[10px] font-mono text-slate-400">GPS: Checking...</span>
+                </div>
+
+                <!-- 3 Hardware Status Pills (Honestly Labeled) -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="px-2.5 py-2 rounded-xl bg-surface-900 border border-surface-800 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                        <div class="min-w-0">
+                            <p class="text-[9px] font-mono text-slate-400 uppercase truncate">ESP32 IMU</p>
+                            <p class="text-[9px] font-bold text-amber-400 truncate">Demo / Not Conn.</p>
+                        </div>
+                    </div>
+                    <div class="px-2.5 py-2 rounded-xl bg-surface-900 border border-surface-800 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                        <div class="min-w-0">
+                            <p class="text-[9px] font-mono text-slate-400 uppercase truncate">AI Vision</p>
+                            <p class="text-[9px] font-bold text-amber-400 truncate">Demo / Not Conn.</p>
+                        </div>
+                    </div>
+                    <div class="px-2.5 py-2 rounded-xl bg-surface-900 border border-surface-800 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-lime-400 shrink-0"></span>
+                        <div class="min-w-0">
+                            <p class="text-[9px] font-mono text-slate-400 uppercase truncate">GPS Mesh</p>
+                            <p class="text-[9px] font-bold text-lime-400 truncate">Standby / Local</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Large Road Status Card -->
+                <div id="hero-status-card" class="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-br from-surface-900 via-navy-900 to-surface-950 border border-lime-400/40 shadow-glow-lime transition-all">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3.5">
+                            <!-- Pulsing Beacon -->
+                            <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                                <span id="hero-pulse-ring" class="absolute inset-0 rounded-full bg-lime-400/25 animate-pulse-ring"></span>
+                                <div id="hero-icon-circle" class="relative w-14 h-14 rounded-full bg-lime-400/15 border-2 border-lime-400 flex items-center justify-center text-lime-400">
+                                    <svg id="hero-safe-svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                                    <svg id="hero-warn-svg" class="hidden w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span id="hero-status-badge" class="px-2 py-0.5 rounded bg-lime-400 text-navy-950 text-[10px] font-extrabold uppercase tracking-wider">SAFE CORRIDOR</span>
+                                    <span id="hero-distance-tag" class="text-xs font-mono font-bold text-lime-400">0 Active</span>
+                                </div>
+                                <h2 id="hero-headline" class="text-base font-extrabold text-white mt-1.5 leading-snug">Corridor Clear</h2>
+                                <p id="hero-subtext" class="text-xs text-slate-400 mt-0.5 leading-relaxed">Monitoring local hazard reports in real time.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Controls: Demo Status Preview + Start Detection Scan -->
+                    <div class="mt-4 pt-3 border-t border-surface-800/80 flex items-center justify-between gap-2">
+                        <button type="button" onclick="App.toggleHeroSimulation()" class="px-3 py-1.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-slate-200 active:scale-95 transition">
+                            <span id="hero-sim-btn-text">Simulate Hazard</span>
+                        </button>
+                        <button type="button" id="btn-scan-toggle" onclick="App.toggleRoadScan()" class="px-3 py-1.5 rounded-xl bg-lime-400/15 hover:bg-lime-400/25 border border-lime-400/40 text-[11px] font-extrabold text-lime-400 flex items-center gap-1.5 active:scale-95 transition">
+                            <span id="scan-dot" class="w-2 h-2 rounded-full bg-lime-400"></span>
+                            <span id="scan-btn-label">Start Detection</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Road Scan Simulation Strip (Shown when Start Detection is toggled ON) -->
+                <div id="live-scan-banner" class="hidden p-3 rounded-2xl bg-surface-900 border border-lime-400/40 flex items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-xl bg-lime-400/15 border border-lime-400/30 flex items-center justify-center text-lime-400 shrink-0">
+                            <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-extrabold text-lime-400 uppercase tracking-wide">Demo Road Scan Active</p>
+                            <p id="scan-telemetry-text" class="text-[10px] font-mono text-slate-300 truncate">Scanning GPS proximity & local hazard table...</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="App.navigate('hud')" class="px-2.5 py-1.5 rounded-xl bg-lime-400 text-navy-950 text-[10px] font-extrabold shrink-0">Open HUD</button>
+                </div>
+
+                <!-- Primary Quick Action Buttons -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" onclick="App.navigate('report')" class="p-3 rounded-2xl bg-lime-400 hover:bg-lime-500 text-navy-950 font-extrabold text-xs flex flex-col items-center justify-center gap-1.5 shadow-glow-lime active:scale-95 transition">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+                        <span>Report Hazard</span>
+                    </button>
+                    <button type="button" onclick="App.navigate('map')" class="p-3 rounded-2xl bg-surface-900 hover:bg-surface-800 border border-surface-800 text-white font-bold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-95 transition">
+                        <svg class="w-5 h-5 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+                        <span>View Map</span>
+                    </button>
+                    <button type="button" onclick="App.navigate('hud')" class="p-3 rounded-2xl bg-surface-900 hover:bg-surface-800 border border-surface-800 text-white font-bold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-95 transition">
+                        <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+                        <span>Live HUD</span>
+                    </button>
+                </div>
+
+                <!-- Summary Stats Strip -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="p-2.5 rounded-xl bg-surface-900 border border-surface-800 text-center">
+                        <p id="stat-saved-count" class="text-base font-black font-mono text-lime-400">0</p>
+                        <p class="text-[10px] text-slate-400 font-medium">Saved Reports</p>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-surface-900 border border-surface-800 text-center">
+                        <p id="stat-high-count" class="text-base font-black font-mono text-red-400">0</p>
+                        <p class="text-[10px] text-slate-400 font-medium">High Severity</p>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-surface-900 border border-surface-800 text-center">
+                        <p id="stat-total-count" class="text-base font-black font-mono text-white">0</p>
+                        <p class="text-[10px] text-slate-400 font-medium">Total Network</p>
+                    </div>
+                </div>
+
+                <!-- Recent Road Alerts -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Recent Road Alerts</h3>
+                        <button type="button" onclick="App.navigate('feed')" class="text-[11px] font-bold text-lime-400 hover:underline">See All Feed →</button>
+                    </div>
+                    <div id="home-recent-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- =====================================================================
+                 SCREEN 2: HAZARD MAP
+                 ===================================================================== -->
+            <section id="screen-map" class="hidden space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white">Tactical Hazard Map</h2>
+                        <p class="text-[11px] text-slate-400">Tap any marker pin to inspect road telemetry</p>
+                    </div>
+                    <button type="button" onclick="App.recenterMap()" class="px-2.5 py-1.5 rounded-xl bg-surface-900 border border-surface-800 text-lime-400 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+                        <span>My GPS</span>
+                    </button>
+                </div>
+
+                <!-- Severity Filter Chips -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button type="button" onclick="App.setMapSeverityFilter('ALL')" data-map-sev="ALL" class="map-sev-chip px-3 py-1 rounded-full bg-lime-400 text-navy-950 text-[11px] font-extrabold shrink-0">All Severity</button>
+                    <button type="button" onclick="App.setMapSeverityFilter('High')" data-map-sev="High" class="map-sev-chip px-3 py-1 rounded-full bg-surface-900 border border-surface-800 text-red-400 text-[11px] font-bold shrink-0">● High</button>
+                    <button type="button" onclick="App.setMapSeverityFilter('Medium')" data-map-sev="Medium" class="map-sev-chip px-3 py-1 rounded-full bg-surface-900 border border-surface-800 text-amber-400 text-[11px] font-bold shrink-0">● Medium</button>
+                    <button type="button" onclick="App.setMapSeverityFilter('Low')" data-map-sev="Low" class="map-sev-chip px-3 py-1 rounded-full bg-surface-900 border border-surface-800 text-sky-400 text-[11px] font-bold shrink-0">● Low</button>
+                    <button type="button" onclick="App.setMapSeverityFilter('Cleared')" data-map-sev="Cleared" class="map-sev-chip px-3 py-1 rounded-full bg-surface-900 border border-surface-800 text-lime-400 text-[11px] font-bold shrink-0">● Cleared</button>
+                </div>
+
+                <!-- Hazard Type Filter Chips -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button type="button" onclick="App.setMapTypeFilter('ALL')" data-map-type="ALL" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-800 border border-lime-400/50 text-lime-400 text-[10px] font-mono font-bold shrink-0">ALL TYPES</button>
+                    <button type="button" onclick="App.setMapTypeFilter('Pothole')" data-map-type="Pothole" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0">Pothole</button>
+                    <button type="button" onclick="App.setMapTypeFilter('Broken Road')" data-map-type="Broken Road" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0">Broken Road</button>
+                    <button type="button" onclick="App.setMapTypeFilter('Waterlogging')" data-map-type="Waterlogging" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0">Waterlogging</button>
+                    <button type="button" onclick="App.setMapTypeFilter('Debris')" data-map-type="Debris" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0">Debris</button>
+                </div>
+
+                <!-- Interactive Tactical Vector Map Canvas -->
+                <div class="relative w-full h-64 rounded-2xl bg-[#080E1A] border border-surface-800 overflow-hidden shadow-inner">
+                    <!-- Vector Street Grid & Corridor Lines -->
+                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 260" preserveAspectRatio="none">
+                        <defs>
+                            <pattern id="tacticalGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                                <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.7" stroke-opacity="0.5"/>
+                            </pattern>
+                        </defs>
+                        <rect width="400" height="260" fill="url(#tacticalGrid)"/>
+                        <!-- Primary Highway NH-19 Corridor -->
+                        <path d="M -10 215 Q 135 160 225 125 T 415 45" fill="none" stroke="#1E293B" stroke-width="14" stroke-linecap="round"/>
+                        <path d="M -10 215 Q 135 160 225 125 T 415 45" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 6"/>
+                        <!-- Secondary Ring Road -->
+                        <path d="M 75 -10 L 145 145 L 285 270" fill="none" stroke="#1E293B" stroke-width="10"/>
+                        <path d="M 30 70 L 370 205" fill="none" stroke="#1E293B" stroke-width="7"/>
+                        <!-- Sector Water Body Accent -->
+                        <path d="M 295 165 Q 340 155 375 185 T 395 245 L 285 245 Z" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
+                    </svg>
+
+                    <!-- Sector Labels -->
+                    <span class="absolute top-2.5 left-3 px-2 py-0.5 rounded bg-navy-950/85 border border-surface-800 text-[9px] font-mono text-slate-400">SECTOR NH-19 • CORRIDOR GRID</span>
+                    <span id="map-gps-readout" class="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-navy-950/85 border border-surface-800 text-[9px] font-mono text-lime-400">User GPS: Standby</span>
+
+                    <!-- User Vehicle Position Marker -->
+                    <div id="map-user-pin" style="left: 48%; top: 56%;" class="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10">
+                        <div class="relative flex items-center justify-center">
+                            <span class="absolute w-9 h-9 rounded-full bg-sky-400/30 animate-pulse-ring"></span>
+                            <span class="relative w-4 h-4 rounded-full bg-sky-400 border-2 border-white shadow-md"></span>
+                            <span class="absolute top-5 px-1.5 py-0.2 rounded bg-sky-950/90 border border-sky-400/50 text-[8px] font-mono font-bold text-sky-300 whitespace-nowrap">YOU</span>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Hazard Pins Layer -->
+                    <div id="map-pins-layer" class="absolute inset-0 z-20"></div>
+
+                    <!-- Empty Filter State Overlay -->
+                    <div id="map-empty-overlay" class="hidden absolute inset-0 z-30 bg-navy-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+                        <p class="text-xs font-bold text-white">No Hazards Match Active Filters</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Reset severity or hazard type filters to display markers.</p>
+                        <button type="button" onclick="App.resetMapFilters()" class="mt-2.5 px-3 py-1.5 rounded-xl bg-lime-400 text-navy-950 text-[11px] font-extrabold">Reset Map Filters</button>
+                    </div>
+                </div>
+
+                <!-- Map Legend -->
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-900 border border-surface-800 text-[10px] font-mono text-slate-300">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>High</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Medium</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>Low</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-lime-400 inline-block"></span>Cleared</span>
+                </div>
+
+                <!-- Selected Marker Detail Card -->
+                <div id="map-detail-card" class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2.5"></div>
+            </section>
+
+            <!-- =====================================================================
+                 SCREEN 3: REPORT HAZARD
+                 ===================================================================== -->
+            <section id="screen-report" class="hidden space-y-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">Report Road Hazard</h2>
+                    <p class="text-[11px] text-slate-400">Broadcast a verified road alert to protect nearby drivers</p>
+                </div>
+
+                <!-- Report Form -->
+                <form id="hazard-report-form" onsubmit="App.submitHazardReport(event)" novalidate class="space-y-3.5">
+
+                    <!-- Step 1: Road Photo Capture / Upload -->
+                    <div class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-200">1. Road Photo (Optional)</label>
+                            <span class="text-[10px] font-mono text-slate-400">MAX 4MB • JPG/PNG</span>
+                        </div>
+
+                        <label for="report-photo-input" class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-surface-800 hover:border-lime-400/60 bg-surface-950/70 cursor-pointer transition">
+                            <svg class="w-6 h-6 text-lime-400 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                            <span class="text-xs font-bold text-white">Take Photo or Upload Image</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">Tap to open camera or gallery</span>
+                            <input id="report-photo-input" type="file" accept="image/*" onchange="App.handlePhotoUpload(event)" class="hidden">
+                        </label>
+
+                        <div id="photo-loading-indicator" class="hidden text-[11px] font-mono text-lime-400 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-lime-400 animate-ping"></span>
+                            <span>Processing road photo...</span>
+                        </div>
+
+                        <div id="photo-preview-wrapper" class="hidden relative rounded-xl overflow-hidden border border-surface-800 bg-surface-950">
+                            <img id="report-photo-preview" src="" alt="Road hazard preview" class="w-full h-36 object-cover">
+                            <button type="button" onclick="App.clearUploadedPhoto()" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-navy-950/90 border border-red-500/50 text-[10px] font-bold text-red-400">Remove</button>
+                        </div>
+
+                        <p id="err-photo" class="hidden text-[11px] text-red-400 font-semibold"></p>
+                    </div>
+
+                    <!-- Step 2: GPS Location & Landmark -->
+                    <div class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-bold text-slate-200">2. Hazard Location *</label>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="App.fillDemoCorridorCoords()" class="px-2 py-1 rounded-lg bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold active:scale-95 transition">Demo Coords</button>
+                                <button type="button" id="btn-fetch-gps" onclick="App.fetchGPSLocation()" class="px-2.5 py-1 rounded-lg bg-lime-400/15 border border-lime-400/40 text-lime-400 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition">
+                                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    <span id="gps-btn-label">Fetch GPS</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <input type="text" id="report-location-field" placeholder="Road name, sector, or nearest landmark *" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" step="any" id="report-lat-field" placeholder="Latitude (optional)" class="w-full px-2.5 py-2 rounded-xl bg-surface-950 border border-surface-800 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                            <input type="number" step="any" id="report-lng-field" placeholder="Longitude (optional)" class="w-full px-2.5 py-2 rounded-xl bg-surface-950 border border-surface-800 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                        </div>
+
+                        <p id="gps-status-hint" class="text-[10px] text-slate-400">Tap "Fetch GPS" to capture live device coordinates, or type road/landmark.</p>
+                        <button type="button" id="btn-live-gps" onclick="App.toggleLiveGPS()" class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-bold active:scale-95 transition">Start Live GPS Tracking</button>
+                        <p id="err-location" class="hidden text-[11px] text-red-400 font-semibold"></p>
+                    </div>
+
+                    <!-- Step 3: Hazard Type -->
+                    <div class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
+                        <label class="text-xs font-bold text-slate-200">3. Hazard Category *</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="App.selectReportType('Pothole')" data-type="Pothole" class="rep-type-btn p-2.5 rounded-xl bg-lime-400/15 border-2 border-lime-400 text-left transition">
+                                <p class="text-xs font-extrabold text-white">Pothole</p>
+                                <p class="text-[10px] text-slate-400">Deep crater / pit</p>
+                            </button>
+                            <button type="button" onclick="App.selectReportType('Broken Road')" data-type="Broken Road" class="rep-type-btn p-2.5 rounded-xl bg-surface-950 border border-surface-800 text-left transition">
+                                <p class="text-xs font-extrabold text-white">Broken Road</p>
+                                <p class="text-[10px] text-slate-400">Cracked / eroded edge</p>
+                            </button>
+                            <button type="button" onclick="App.selectReportType('Waterlogging')" data-type="Waterlogging" class="rep-type-btn p-2.5 rounded-xl bg-surface-950 border border-surface-800 text-left transition">
+                                <p class="text-xs font-extrabold text-white">Waterlogging</p>
+                                <p class="text-[10px] text-slate-400">Flooded lane / pool</p>
+                            </button>
+                            <button type="button" onclick="App.selectReportType('Debris')" data-type="Debris" class="rep-type-btn p-2.5 rounded-xl bg-surface-950 border border-surface-800 text-left transition">
+                                <p class="text-xs font-extrabold text-white">Debris</p>
+                                <p class="text-[10px] text-slate-400">Fallen tree / stones</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Severity Level -->
+                    <div class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
+                        <label class="text-xs font-bold text-slate-200">4. Hazard Severity *</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="App.selectReportSeverity('Low')" data-sev="Low" class="rep-sev-btn py-2 rounded-xl bg-surface-950 border border-surface-800 text-xs font-bold text-slate-300 transition">Low</button>
+                            <button type="button" onclick="App.selectReportSeverity('Medium')" data-sev="Medium" class="rep-sev-btn py-2 rounded-xl bg-amber-400/20 border-2 border-amber-400 text-xs font-extrabold text-amber-300 transition">Medium</button>
+                            <button type="button" onclick="App.selectReportSeverity('High')" data-sev="High" class="rep-sev-btn py-2 rounded-xl bg-surface-950 border border-surface-800 text-xs font-bold text-slate-300 transition">High</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 5: Driver Description -->
+                    <div class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
+                        <label for="report-desc-field" class="text-xs font-bold text-slate-200">5. Driver Advisory Description *</label>
+                        <textarea id="report-desc-field" rows="3" placeholder="Describe lane position, depth, visibility at night, etc..." class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400"></textarea>
+                        <p id="err-desc" class="hidden text-[11px] text-red-400 font-semibold"></p>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-lime-400 hover:bg-lime-500 text-navy-950 font-black text-sm shadow-glow-lime active:scale-[0.99] transition">
+                        Submit Road Hazard Report
+                    </button>
+                </form>
+
+                <!-- Report Success Confirmation Screen -->
+                <div id="report-success-view" class="hidden p-5 rounded-2xl bg-surface-900 border border-lime-400/50 shadow-glow-lime text-center space-y-4">
+                    <div class="w-16 h-16 mx-auto rounded-full bg-lime-400/20 border-2 border-lime-400 flex items-center justify-center text-lime-400">
+                        <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    </div>
+                    <div class="space-y-1">
+                        <span id="success-report-id" class="px-2.5 py-0.5 rounded-full bg-lime-400/15 border border-lime-400/40 text-[10px] font-mono font-bold text-lime-400">SAVED REPORT</span>
+                        <h3 class="text-lg font-black text-white pt-1">Hazard Broadcasted!</h3>
+                        <p id="success-report-summary" class="text-xs text-slate-300 leading-relaxed">Your report has been saved locally and added to the Map, Community Feed, and Live HUD.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <button type="button" onclick="App.viewLastSubmittedOnMap()" class="py-2.5 px-3 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold active:scale-95 transition">View on Map</button>
+                        <button type="button" onclick="App.navigate('feed')" class="py-2.5 px-3 rounded-xl bg-surface-950 border border-surface-800 text-white text-xs font-bold active:scale-95 transition">View in Feed</button>
+                    </div>
+                    <button type="button" onclick="App.resetReportForm()" class="w-full py-2.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-lime-400 text-xs font-bold transition">Report Another Hazard</button>
+                </div>
+            </section>
+
+            <!-- =====================================================================
+                 SCREEN 4: LIVE WARNING HUD
+                 ===================================================================== -->
+            <section id="screen-hud" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white">Live Driver HUD</h2>
+                        <p class="text-[11px] text-slate-400">Proximity warning & voice alert engine</p>
+                    </div>
+                    <button type="button" id="hud-voice-toggle" onclick="App.toggleVoiceAlerts()" class="px-3 py-1.5 rounded-xl bg-lime-400/15 border border-lime-400/40 text-lime-400 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                        <span id="hud-voice-label">Voice: ON</span>
+                    </button>
+                </div>
+
+                <!-- High-Contrast HUD Warning Card -->
+                <div id="hud-main-card" class="relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-red-950/75 via-surface-900 to-navy-950 border-2 border-red-500/70 shadow-glow-red text-center space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span id="hud-source-tag" class="px-2 py-0.5 rounded bg-surface-950/90 border border-surface-800 text-[9px] font-mono font-bold text-slate-300 uppercase">DEMO</span>
+                        <span id="hud-severity-badge" class="px-2.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black uppercase tracking-wider">HIGH SEVERITY</span>
+                    </div>
+
+                    <!-- Large Pulsing Warning Beacon -->
+                    <div class="relative w-24 h-24 mx-auto flex items-center justify-center">
+                        <span id="hud-beacon-ring" class="absolute inset-0 rounded-full bg-red-500/35 animate-pulse-ring"></span>
+                        <div id="hud-beacon-core" class="relative w-20 h-20 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-red-400">
+                            <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <p id="hud-hazard-type" class="text-xs font-mono font-extrabold text-amber-400 uppercase tracking-widest">POTHOLE DETECTED</p>
+                        <h3 id="hud-warning-headline" class="text-xl font-black text-white tracking-tight leading-tight">POTHOLE AHEAD — SLOW DOWN</h3>
+                        <p id="hud-location-sub" class="text-xs text-slate-300 pt-1">Sector NH-19 Flyover Approach</p>
+                    </div>
+
+                    <!-- Distance & Advisory Speed Telemetry -->
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <div class="p-3 rounded-2xl bg-navy-950/90 border border-surface-800">
+                            <p class="text-[10px] font-mono text-slate-400 uppercase">Distance</p>
+                            <p id="hud-distance-val" class="text-lg font-black font-mono text-red-400 mt-0.5">GPS needed</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-navy-950/90 border border-surface-800">
+                            <p class="text-[10px] font-mono text-slate-400 uppercase">Advisory Speed</p>
+                            <p id="hud-speed-val" class="text-lg font-black font-mono text-lime-400 mt-0.5">25 km/h</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HUD Controls: Test Voice Alert & Cycle Next Alert -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="App.speakCurrentHUDAlert()" class="py-3 px-3 rounded-2xl bg-lime-400 hover:bg-lime-500 text-navy-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-glow-lime active:scale-95 transition">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                        <span>Test Voice Alert</span>
+                    </button>
+                    <button type="button" onclick="App.cycleHUDAlert()" class="py-3 px-3 rounded-2xl bg-surface-900 hover:bg-surface-800 border border-surface-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <span>Next Alert</span>
+                        <svg class="w-4 h-4 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </div>
+
+                <!-- GPS Proximity Info Bar -->
+                <div class="p-3 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-2 text-[11px]">
+                    <span id="hud-gps-status-text" class="text-slate-400">Enable GPS to sort hazards by real Haversine distance.</span>
+                    <button type="button" onclick="App.acquireDeviceGPS(true)" class="px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-lime-400 font-bold shrink-0">Update GPS</button>
+                </div>
+            </section>
+
+            <!-- =====================================================================
+                 SCREEN 5: COMMUNITY FEED
+                 ===================================================================== -->
+            <section id="screen-feed" class="hidden space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white">Community Hazard Feed</h2>
+                        <p class="text-[11px] text-slate-400">Crowdsourced driver reports & verification status</p>
+                    </div>
+                    <button type="button" onclick="App.navigate('report')" class="px-2.5 py-1.5 rounded-xl bg-lime-400 text-navy-950 text-[11px] font-extrabold active:scale-95 transition">+ Report</button>
+                </div>
+
+                <!-- Filter Tabs: All Feed, Saved Reports, Demo Data -->
+                <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-900 border border-surface-800">
+                    <button type="button" onclick="App.setCommunityFilter('ALL')" data-feed-tab="ALL" class="feed-tab-btn py-1.5 rounded-lg bg-lime-400 text-navy-950 text-[11px] font-extrabold transition">All Feed</button>
+                    <button type="button" onclick="App.setCommunityFilter('SAVED')" data-feed-tab="SAVED" class="feed-tab-btn py-1.5 rounded-lg text-slate-300 text-[11px] font-bold transition">Saved Reports</button>
+                    <button type="button" onclick="App.setCommunityFilter('DEMO')" data-feed-tab="DEMO" class="feed-tab-btn py-1.5 rounded-lg text-slate-300 text-[11px] font-bold transition">Demo Data</button>
+                </div>
+
+                <!-- Feed Cards Container -->
+                <div id="community-feed-list" class="space-y-3"></div>
+            </section>
+
+            <!-- =====================================================================
+                 SCREEN 6: PROFILE & SETTINGS
+                 ===================================================================== -->
+            <section id="screen-profile" class="hidden space-y-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">Driver Profile & Settings</h2>
+                    <p class="text-[11px] text-slate-400">Local device preferences, permissions & system info</p>
+                </div>
+
+                <!-- Driver Identity Card -->
+                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-12 h-12 rounded-2xl bg-lime-400/15 border border-lime-400/40 flex items-center justify-center text-lime-400 font-black text-base shrink-0">
+                            PR
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-extrabold text-white truncate">Road Guardian Driver</h3>
+                            <p id="profile-driver-id" class="text-[11px] font-mono text-lime-400 truncate">ID: DRV-00000</p>
+                            <p id="profile-contribution-summary" class="text-[10px] text-slate-400 mt-0.5">0 reports saved • 0 confirmations</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- App Preferences & Permissions -->
+                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-3.5">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Safety Preferences</h4>
+
+                    <!-- Toggle 1: Push Hazard Alerts -->
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold text-white">Push Hazard Alerts</p>
+                            <p class="text-[10px] text-slate-400">Notify when new road hazards are logged</p>
+                        </div>
+                        <button type="button" id="toggle-pushNotifications" onclick="App.toggleSetting('pushNotifications')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0">
+                            <span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span>
+                        </button>
+                    </div>
+
+                    <!-- Toggle 2: Auto Voice Warnings -->
+                    <div class="flex items-center justify-between gap-3 border-t border-surface-800/70 pt-3">
+                        <div>
+                            <p class="text-xs font-bold text-white">Auto Voice Warnings</p>
+                            <p class="text-[10px] text-slate-400">Enable spoken alerts in Live Warning HUD</p>
+                        </div>
+                        <button type="button" id="toggle-voiceAlerts" onclick="App.toggleSetting('voiceAlerts')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0">
+                            <span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span>
+                        </button>
+                    </div>
+
+                    <!-- Location Permission Status -->
+                    <div class="flex items-center justify-between gap-3 border-t border-surface-800/70 pt-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white">GPS Location Permission</p>
+                            <p id="profile-gps-status" class="text-[10px] text-slate-400 truncate">Not checked yet</p>
+                        </div>
+                        <button type="button" onclick="App.verifyLocationPermission()" class="px-3 py-1.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-lime-400 shrink-0 active:scale-95 transition">
+                            Check GPS
+                        </button>
+                    </div>
+
+                    <!-- Two-Step Reset Local Data -->
+                    <div class="flex items-center justify-between gap-2 border-t border-surface-800/70 pt-3">
+                        <div>
+                            <p class="text-xs font-bold text-white">Reset Local Data</p>
+                            <p id="reset-data-hint" class="text-[10px] text-slate-400">Clear saved reports, confirmations & settings</p>
+                        </div>
+                        <div id="reset-default-actions" class="shrink-0">
+                            <button type="button" onclick="App.requestResetData()" class="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/40 text-[11px] font-bold text-red-400 active:scale-95 transition">Reset Data</button>
+                        </div>
+                        <div id="reset-confirm-actions" class="hidden flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="App.confirmResetData()" class="px-2.5 py-1.5 rounded-xl bg-red-500 text-white text-[10px] font-extrabold active:scale-95 transition">Confirm Reset</button>
+                            <button type="button" onclick="App.cancelResetData()" class="px-2.5 py-1.5 rounded-xl bg-surface-950 border border-surface-800 text-[10px] font-bold text-slate-300 active:scale-95 transition">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- About PATHRAKSHA Card -->
+                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4>
+                        <span class="text-[10px] font-mono text-slate-400">PWA v1.0 Local</span>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        <strong>PATHRAKSHA — Smart Road Hazard Network</strong> ("One Car Detects. Every Car Gets Protected.") empowers drivers to log potholes, broken roads, waterlogging, and debris early so approaching vehicles receive timely visual and voice alerts.
+                    </p>
+                    <p class="text-[10px] text-slate-400 leading-relaxed">
+                        Architecture Ready: Modular local storage layer prepared for Phase 2 Firebase Firestore cloud sync, live map tiles, TensorFlow.js dashcam vision, and ESP32 Web Bluetooth IMU sensors.
+                    </p>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- PINNED BOTTOM NAVIGATION BAR (Always visible; never scrolls out of view) -->
+        <nav id="bottom-nav" aria-label="Primary Navigation" class="flex-shrink-0 sticky bottom-0 z-50 bg-navy-950/95 backdrop-blur-md border-t border-surface-800 px-1.5 py-1.5 grid grid-cols-6 gap-0.5">
+            <button type="button" onclick="App.navigate('home')" data-nav="home" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-lime-400 bg-lime-400/10 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span class="text-[10px] font-extrabold">Home</span>
+            </button>
+
+            <button type="button" onclick="App.navigate('map')" data-nav="map" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+                <span class="text-[10px] font-bold">Map</span>
+            </button>
+
+            <button type="button" onclick="App.navigate('report')" data-nav="report" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
+                <span class="text-[10px] font-bold">Report</span>
+            </button>
+
+            <button type="button" onclick="App.navigate('hud')" data-nav="hud" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+                <span class="text-[10px] font-bold">HUD</span>
+            </button>
+
+            <button type="button" onclick="App.navigate('feed')" data-nav="feed" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                <span class="text-[10px] font-bold">Feed</span>
+            </button>
+
+            <button type="button" onclick="App.navigate('profile')" data-nav="profile" class="nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span class="text-[10px] font-bold">Profile</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        /* =========================================================================
+           PATHRAKSHA v1.0.2 — HTTPS GPS PERMISSION DIAGNOSTICS
+           Clean local storage persistence, Geolocation & Haversine proximity,
+           Web Speech API voice alerts, and zero external runtime dependencies.
+           ========================================================================= */
+
+        const STORAGE_KEYS = {
+            USER_REPORTS: 'pathraksha_reports_v1',
+            CONFIRMED_IDS: 'pathraksha_confirmed_v1',
+            SETTINGS: 'pathraksha_settings_v1',
+            DRIVER_ID: 'pathraksha_driver_id_v1'
+        };
+
+        // Crisp inline SVG road thumbnails for sample hazards (no external URLs)
+        const SAMPLE_SVG_PREVIEWS = {
+            'Pothole': "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"><rect width="400" height="160" fill="#0F172A"/><path d="M0 110 L400 110" stroke="#334155" stroke-width="4"/><ellipse cx="200" cy="116" rx="68" ry="18" fill="#04070D" stroke="#EF4444" stroke-width="3"/><text x="200" y="45" fill="#F8FAFC" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle">DEMO SAMPLE • DEEP POTHOLE</text></svg>`),
+            'Broken Road': "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"><rect width="400" height="160" fill="#0F172A"/><path d="M20 115 L140 108 L185 128 L250 104 L380 115" fill="none" stroke="#F59E0B" stroke-width="4"/><text x="200" y="45" fill="#F8FAFC" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle">DEMO SAMPLE • BROKEN SURFACE</text></svg>`),
+            'Waterlogging': "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"><rect width="400" height="160" fill="#0F172A"/><path d="M40 118 Q120 104 200 118 T360 118" fill="none" stroke="#38BDF8" stroke-width="5"/><text x="200" y="45" fill="#F8FAFC" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle">DEMO SAMPLE • WATERLOGGING</text></svg>`),
+            'Debris': "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"><rect width="400" height="160" fill="#0F172A"/><polygon points="175,122 200,84 228,122" fill="#F59E0B"/><text x="200" y="45" fill="#F8FAFC" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle">DEMO SAMPLE • ROAD DEBRIS</text></svg>`)
+        };
+
+        // Initial Sample Hazards (Always strictly marked isSample: true -> "DEMO")
+        const DEFAULT_SAMPLE_HAZARDS = [
+            {
+                id: 'HAZ-101',
+                type: 'Pothole',
+                severity: 'High',
+                title: 'Deep Crater Pothole — Left Lane',
+                location: 'NH-19 Flyover Approach, Sector 4',
+                lat: 23.5204,
+                lng: 87.3119,
+                timestamp: '14 mins ago',
+                confirmations: 19,
+                isSample: true,
+                mapX: 34,
+                mapY: 64,
+                description: 'Sharp 7-inch deep pothole on outer lane just before flyover ramp. Slow down early.',
+                photoUrl: SAMPLE_SVG_PREVIEWS['Pothole']
+            },
+            {
+                id: 'HAZ-102',
+                type: 'Waterlogging',
+                severity: 'Medium',
+                title: 'Standing Rainwater Pool — Underpass',
+                location: 'City Center Ring Road Underpass',
+                lat: 23.5362,
+                lng: 87.2914,
+                timestamp: '42 mins ago',
+                confirmations: 11,
+                isSample: true,
+                mapX: 62,
+                mapY: 46,
+                description: 'Ankle-deep water accumulation covering left lane; hidden surface cracks beneath.',
+                photoUrl: SAMPLE_SVG_PREVIEWS['Waterlogging']
+            },
+            {
+                id: 'HAZ-103',
+                type: 'Broken Road',
+                severity: 'High',
+                title: 'Eroded Asphalt & Exposed Rebar',
+                location: 'Industrial Corridor Gate 2',
+                lat: 23.5088,
+                lng: 87.3340,
+                timestamp: '1 hr ago',
+                confirmations: 27,
+                isSample: true,
+                mapX: 76,
+                mapY: 28,
+                description: 'Heavy truck rutting broke edge pavement. Keep to center lane.',
+                photoUrl: SAMPLE_SVG_PREVIEWS['Broken Road']
+            },
+            {
+                id: 'HAZ-104',
+                type: 'Debris',
+                severity: 'Cleared',
+                title: 'Fallen Tree Branch (Cleared)',
+                location: 'Bidhannagar Sector 2A Avenue',
+                lat: 23.5410,
+                lng: 87.3225,
+                timestamp: '2 hrs ago',
+                confirmations: 15,
+                isSample: true,
+                mapX: 24,
+                mapY: 36,
+                description: 'Municipal crew cleared fallen branch from shoulder; road now safe.',
+                photoUrl: SAMPLE_SVG_PREVIEWS['Debris']
+            }
+        ];
+
+        const App = {
+            state: {
+                activeScreen: 'home',
+                navHistory: ['home'],
+                heroHazardMode: false,
+                scanningActive: false,
+                scanTimer: null,
+                userGPS: null,
+                gpsError: '',
+                gpsWatchId: null,
+                gpsLastUpdated: null,
+                resetPending: false,
+                hazards: [],
+                confirmedIds: [],
+                driverId: '',
+                settings: {
+                    pushNotifications: true,
+                    voiceAlerts: true
+                },
+                mapSeverityFilter: 'ALL',
+                mapTypeFilter: 'ALL',
+                selectedMapHazardId: 'HAZ-101',
+                communityFilter: 'ALL',
+                hudIndex: 0,
+                lastSubmittedId: null,
+                form: {
+                    type: 'Pothole',
+                    severity: 'Medium',
+                    photoDataUrl: ''
+                }
+            },
+
+            /* -------------------- INITIALIZATION & STORAGE -------------------- */
+            init() {
+                // Generate or load local Driver ID
+                let drv = '';
+                try { drv = localStorage.getItem(STORAGE_KEYS.DRIVER_ID) || ''; } catch (e) {}
+                if (!drv) {
+                    drv = 'DRV-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+                    try { localStorage.setItem(STORAGE_KEYS.DRIVER_ID, drv); } catch (e) {}
+                }
+                this.state.driverId = drv;
+
+                // Load saved preferences
+                try {
+                    const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+                    if (savedSettings && typeof savedSettings === 'object') {
+                        this.state.settings = {
+                            pushNotifications: typeof savedSettings.pushNotifications === 'boolean' ? savedSettings.pushNotifications : true,
+                            voiceAlerts: typeof savedSettings.voiceAlerts === 'boolean' ? savedSettings.voiceAlerts : true
+                        };
+                    }
+                } catch (e) {}
+
+                // Load duplicate-protection confirmation list
+                try {
+                    const savedConf = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIRMED_IDS));
+                    this.state.confirmedIds = Array.isArray(savedConf) ? savedConf : [];
+                } catch (e) {
+                    this.state.confirmedIds = [];
+                }
+
+                // Load saved user reports + merge with clearly labeled DEMO items
+                let userReports = [];
+                try {
+                    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER_REPORTS));
+                    if (Array.isArray(raw)) {
+                        userReports = raw.map(r => ({ ...r, isSample: false }));
+                    }
+                } catch (e) {
+                    this.showToast('Storage read warning: using default data.', 'amber');
+                }
+
+                this.state.hazards = [...userReports, ...DEFAULT_SAMPLE_HAZARDS];
+                if (this.state.hazards.length > 0) {
+                    this.state.selectedMapHazardId = this.state.hazards[0].id;
+                }
+
+                // Browser back-button integration
+                window.addEventListener('popstate', (event) => {
+                    const target = event.state && event.state.screen ? event.state.screen : 'home';
+                    this.navigate(target, false);
+                });
+
+                // GPS is requested only after an explicit user action (Map recenter / Report Fetch GPS / Profile Check GPS).
+
+                // Initial render across all screens
+                this.renderAll();
+            },
+
+            saveUserReportsToStorage() {
+                try {
+                    // Keep a bounded local history to reduce browser-storage quota risk.
+                    const onlyUser = this.state.hazards.filter(h => !h.isSample).slice(0, 100);
+                    localStorage.setItem(STORAGE_KEYS.USER_REPORTS, JSON.stringify(onlyUser));
+                    return true;
+                } catch (e) {
+                    this.showToast('Could not save locally. Storage may be full; remove old reports or photos and retry.', 'amber');
+                    return false;
+                }
+            },
+
+            saveConfirmationsToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.CONFIRMED_IDS, JSON.stringify(this.state.confirmedIds));
+                } catch (e) {}
+            },
+
+            saveSettingsToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(this.state.settings));
+                } catch (e) {
+                    this.showToast('Unable to persist settings in browser storage.', 'amber');
+                }
+            },
+
+            /* -------------------- NAVIGATION & HISTORY -------------------- */
+            navigate(screen, pushHistory = true) {
+                const validScreens = ['home', 'map', 'report', 'hud', 'feed', 'profile'];
+                if (!validScreens.includes(screen)) screen = 'home';
+
+                this.state.activeScreen = screen;
+
+                // Toggle screen visibility
+                validScreens.forEach(s => {
+                    const el = document.getElementById(`screen-${s}`);
+                    if (el) el.classList.toggle('hidden', s !== screen);
+                });
+
+                // Update bottom nav button styles
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    const isTarget = btn.getAttribute('data-nav') === screen;
+                    btn.className = isTarget
+                        ? "nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-lime-400 bg-lime-400/10 transition"
+                        : "nav-btn py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition";
+                });
+
+                // Show/hide top header Back button
+                const backBtn = document.getElementById('header-back-btn');
+                if (backBtn) {
+                    backBtn.classList.toggle('hidden', screen === 'home');
+                }
+
+                // Manage history stack
+                if (pushHistory) {
+                    const last = this.state.navHistory[this.state.navHistory.length - 1];
+                    if (last !== screen) {
+                        this.state.navHistory.push(screen);
+                        try { window.history.pushState({ screen }, '', `#${screen}`); } catch (e) {}
+                    }
+                }
+
+                // Scroll content area back to top smoothly
+                const contentEl = document.getElementById('app-content');
+                if (contentEl) contentEl.scrollTop = 0;
+
+                this.renderAll();
+            },
+
+            goBack() {
+                if (this.state.navHistory.length > 1) {
+                    this.state.navHistory.pop();
+                    const prev = this.state.navHistory[this.state.navHistory.length - 1] || 'home';
+                    this.navigate(prev, false);
+                } else {
+                    this.navigate('home', false);
+                }
+            },
+
+            /* -------------------- GEOLOCATION & HAVERSINE -------------------- */
+            haversineKm(lat1, lon1, lat2, lon2) {
+                const toRad = deg => (deg * Math.PI) / 180;
+                const R = 6371;
+                const dLat = toRad(lat2 - lat1);
+                const dLon = toRad(lon2 - lon1);
+                const a =
+                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                return R * c;
+            },
+
+            formatDistanceFromUser(hazard) {
+                const hasCoords = typeof hazard.lat === 'number' && typeof hazard.lng === 'number' && !Number.isNaN(hazard.lat) && !Number.isNaN(hazard.lng);
+                if (!this.state.userGPS) {
+                    return { text: 'GPS needed', km: Infinity, available: false };
+                }
+                if (!hasCoords) {
+                    return { text: 'No GPS pin', km: Infinity, available: false };
+                }
+                const km = this.haversineKm(this.state.userGPS.lat, this.state.userGPS.lng, hazard.lat, hazard.lng);
+                if (km < 1) {
+                    return { text: `${Math.max(10, Math.round(km * 1000))} m`, km, available: true };
+                }
+                return { text: `${km.toFixed(1)} km`, km, available: true };
+            },
+
+            getGeolocationErrorMessage(err) {
+                if (!navigator.geolocation) {
+                    return 'Geolocation is unsupported in this browser. Enter coordinates or landmark manually.';
+                }
+                if (!window.isSecureContext) {
+                    return 'GPS requires a secure HTTPS website. Open PATHRAKSHA from its GitHub Pages https:// link, not a file:// download.';
+                }
+                if (!err) return 'Unable to acquire GPS coordinates. Check phone Location and browser permission, then retry.';
+                if (err.code === 1) return 'Location permission denied (PERMISSION_DENIED). Allow location or enter manually.';
+                if (err.code === 2) return 'GPS position unavailable (POSITION_UNAVAILABLE). Check device GPS or enter manually.';
+                if (err.code === 3) return 'Location request timed out (TIMEOUT). Retry or enter manually.';
+                return 'Could not acquire GPS coordinates.';
+            },
+
+            acquireDeviceGPS(showFeedback = true) {
+                const homeChip = document.getElementById('home-gps-chip');
+                const mapReadout = document.getElementById('map-gps-readout');
+                const hudGpsText = document.getElementById('hud-gps-status-text');
+                const profileGps = document.getElementById('profile-gps-status');
+
+                if (!window.isSecureContext) {
+                    this.state.gpsError = this.getGeolocationErrorMessage(null);
+                    if (homeChip) homeChip.textContent = 'GPS: HTTPS required';
+                    if (mapReadout) mapReadout.textContent = 'User GPS: HTTPS required';
+                    if (hudGpsText) hudGpsText.textContent = this.state.gpsError;
+                    if (profileGps) profileGps.textContent = this.state.gpsError;
+                    if (showFeedback) this.showToast(this.state.gpsError, 'amber');
+                    return;
+                }
+                if (!navigator.geolocation) {
+                    this.state.gpsError = this.getGeolocationErrorMessage(null);
+                    if (homeChip) homeChip.textContent = 'GPS: Unsupported';
+                    if (mapReadout) mapReadout.textContent = 'User GPS: Unsupported';
+                    if (hudGpsText) hudGpsText.textContent = 'Browser Geolocation unavailable.';
+                    if (profileGps) profileGps.textContent = 'Unsupported on this device';
+                    if (showFeedback) this.showToast(this.state.gpsError, 'amber');
+                    return;
+                }
+
+                if (homeChip) homeChip.textContent = 'GPS: Locating...';
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        this.state.userGPS = {
+                            lat: pos.coords.latitude,
+                            lng: pos.coords.longitude,
+                            accuracy: Math.round(pos.coords.accuracy || 0)
+                        };
+                        this.state.gpsError = '';
+                        const coordStr = `${this.state.userGPS.lat.toFixed(4)}, ${this.state.userGPS.lng.toFixed(4)}`;
+                        if (homeChip) {
+                            homeChip.textContent = `GPS: ${coordStr}`;
+                            homeChip.className = 'text-[10px] font-mono text-lime-400';
+                        }
+                        if (mapReadout) mapReadout.textContent = `User GPS: ${coordStr}`;
+                        if (hudGpsText) hudGpsText.textContent = `Live GPS locked (${coordStr}) — sorted by distance.`;
+                        if (profileGps) profileGps.textContent = `Granted (${coordStr})`;
+
+                        this.renderAll();
+                        if (showFeedback) this.showToast('Device GPS coordinates locked!', 'lime');
+                    },
+                    (err) => {
+                        this.state.gpsError = this.getGeolocationErrorMessage(err);
+                        if (homeChip) {
+                            homeChip.textContent = 'GPS: Permission / Standby';
+                            homeChip.className = 'text-[10px] font-mono text-amber-400';
+                        }
+                        if (mapReadout) mapReadout.textContent = 'User GPS: Unavailable';
+                        if (hudGpsText) hudGpsText.textContent = this.state.gpsError;
+                        if (profileGps) profileGps.textContent = this.state.gpsError;
+
+                        this.renderAll();
+                        if (showFeedback) this.showToast(this.state.gpsError, 'amber');
+                    },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                );
+            },
+
+            /* -------------------- RENDER ALL SCREENS -------------------- */
+            renderAll() {
+                this.renderHome();
+                this.renderMap();
+                this.renderHUD();
+                this.renderFeed();
+                this.renderProfile();
+            },
+
+            getSeverityBadgeClasses(severity) {
+                if (severity === 'High') {
+                    return { pill: 'bg-red-500/20 border border-red-500/50 text-red-400' };
+                }
+                if (severity === 'Medium') {
+                    return { pill: 'bg-amber-400/20 border border-amber-400/50 text-amber-300' };
+                }
+                if (severity === 'Low') {
+                    return { pill: 'bg-sky-400/20 border border-sky-400/50 text-sky-300' };
+                }
+                return { pill: 'bg-lime-400/20 border border-lime-400/50 text-lime-400' };
+            },
+
+            escapeHTML(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            },
+
+            /* -------------------- SCREEN 1: HOME DASHBOARD -------------------- */
+            toggleHeroSimulation() {
+                this.state.heroHazardMode = !this.state.heroHazardMode;
+                this.renderHome();
+            },
+
+            toggleRoadScan() {
+                this.state.scanningActive = !this.state.scanningActive;
+                const banner = document.getElementById('live-scan-banner');
+                const label = document.getElementById('scan-btn-label');
+                const dot = document.getElementById('scan-dot');
+                const telemetry = document.getElementById('scan-telemetry-text');
+
+                if (this.state.scanningActive) {
+                    banner.classList.remove('hidden');
+                    label.textContent = 'Stop Scan';
+                    dot.className = 'w-2 h-2 rounded-full bg-red-400 animate-ping';
+                    this.showToast('Demo scan started — no road sensor or live camera is connected yet.', 'amber');
+
+                    const phrases = [
+                        'Checking local hazard coordinates against device GPS...',
+                        'Monitoring NH-19 & City Center corridor entries...',
+                        'DEMO ONLY: ESP32 sensor and device camera are not connected...'
+                    ];
+                    let idx = 0;
+                    if (this.state.scanTimer) clearInterval(this.state.scanTimer);
+                    this.state.scanTimer = setInterval(() => {
+                        idx = (idx + 1) % phrases.length;
+                        if (telemetry) telemetry.textContent = phrases[idx];
+                    }, 2600);
+                } else {
+                    banner.classList.add('hidden');
+                    label.textContent = 'Start Detection';
+                    dot.className = 'w-2 h-2 rounded-full bg-lime-400';
+                    if (this.state.scanTimer) clearInterval(this.state.scanTimer);
+                    this.showToast('Road scan paused.', 'amber');
+                }
+            },
+
+            renderHome() {
+                const userReports = this.state.hazards.filter(h => !h.isSample);
+                const activeUserHazards = userReports.filter(h => h.severity !== 'Cleared');
+                const highSeverityCount = this.state.hazards.filter(h => h.severity === 'High').length;
+
+                document.getElementById('stat-saved-count').textContent = userReports.length;
+                document.getElementById('stat-high-count').textContent = highSeverityCount;
+                document.getElementById('stat-total-count').textContent = this.state.hazards.length;
+
+                const card = document.getElementById('hero-status-card');
+                const pulseRing = document.getElementById('hero-pulse-ring');
+                const iconCircle = document.getElementById('hero-icon-circle');
+                const safeSvg = document.getElementById('hero-safe-svg');
+                const warnSvg = document.getElementById('hero-warn-svg');
+                const badge = document.getElementById('hero-status-badge');
+                const distTag = document.getElementById('hero-distance-tag');
+                const headline = document.getElementById('hero-headline');
+                const subtext = document.getElementById('hero-subtext');
+                const simBtnText = document.getElementById('hero-sim-btn-text');
+
+                const primaryAlert = activeUserHazards[0] || this.state.hazards.find(h => h.severity !== 'Cleared') || this.state.hazards[0];
+                const showDangerCard = this.state.heroHazardMode || activeUserHazards.length > 0;
+
+                if (showDangerCard && primaryAlert) {
+                    const distInfo = this.formatDistanceFromUser(primaryAlert);
+                    card.className = "relative overflow-hidden p-5 rounded-2xl bg-gradient-to-br from-red-950/70 via-surface-900 to-surface-950 border border-red-500/60 shadow-glow-red transition-all";
+                    pulseRing.className = "absolute inset-0 rounded-full bg-red-500/30 animate-pulse-ring";
+                    iconCircle.className = "relative w-14 h-14 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-red-400";
+                    safeSvg.classList.add('hidden');
+                    warnSvg.classList.remove('hidden');
+                    badge.className = "px-2 py-0.5 rounded bg-red-500 text-white text-[10px] font-extrabold uppercase tracking-wider";
+                    badge.textContent = "HAZARD DETECTED";
+                    distTag.className = "text-xs font-mono font-bold text-red-400";
+                    distTag.textContent = distInfo.available ? `${distInfo.text} Ahead` : distInfo.text;
+                    headline.textContent = `${primaryAlert.type} — ${primaryAlert.severity} Risk`;
+                    subtext.textContent = `${primaryAlert.location}`;
+                    simBtnText.textContent = this.state.heroHazardMode ? "Reset Safe View" : "Simulate Alert";
+                } else {
+                    card.className = "relative overflow-hidden p-5 rounded-2xl bg-gradient-to-br from-surface-900 via-navy-900 to-surface-950 border border-lime-400/40 shadow-glow-lime transition-all";
+                    pulseRing.className = "absolute inset-0 rounded-full bg-lime-400/25 animate-pulse-ring";
+                    iconCircle.className = "relative w-14 h-14 rounded-full bg-lime-400/15 border-2 border-lime-400 flex items-center justify-center text-lime-400";
+                    safeSvg.classList.remove('hidden');
+                    warnSvg.classList.add('hidden');
+                    badge.className = "px-2 py-0.5 rounded bg-lime-400 text-navy-950 text-[10px] font-extrabold uppercase tracking-wider";
+                    badge.textContent = "SAFE CORRIDOR";
+                    distTag.className = "text-xs font-mono font-bold text-lime-400";
+                    distTag.textContent = `${userReports.length} Saved`;
+                    headline.textContent = "No Active Saved Hazards";
+                    subtext.textContent = `${this.state.hazards.filter(h => h.isSample).length} demo sample alerts loaded in network.`;
+                    simBtnText.textContent = "Simulate Hazard";
+                }
+
+                // Recent Road Alerts: prioritize actual saved reports first, then DEMO items
+                const recentItems = [...userReports, ...this.state.hazards.filter(h => h.isSample)].slice(0, 3);
+                const listEl = document.getElementById('home-recent-list');
+                listEl.innerHTML = recentItems.map(h => {
+                    const sev = this.getSeverityBadgeClasses(h.severity);
+                    const distInfo = this.formatDistanceFromUser(h);
+                    const sourceBadge = h.isSample
+                        ? `<span class="px-1.5 py-0.5 rounded bg-surface-950 border border-surface-800 text-[9px] font-mono text-slate-400">DEMO</span>`
+                        : `<span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/40 text-[9px] font-mono font-bold text-lime-400">SAVED REPORT</span>`;
+
+                    return `
+                        <div class="p-3 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-2.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${sev.pill}">${h.severity}</span>
+                                    ${sourceBadge}
+                                    <span class="text-[10px] font-mono text-slate-400">${distInfo.text}</span>
+                                </div>
+                                <h4 class="text-xs font-bold text-white truncate mt-1">${this.escapeHTML(h.title)}</h4>
+                                <p class="text-[11px] text-slate-400 truncate">${this.escapeHTML(h.location)}</p>
+                            </div>
+                            <button type="button" onclick="App.locateOnMap('${h.id}')" class="px-3 py-2 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-lime-400 text-[11px] font-bold shrink-0 active:scale-95 transition">
+                                Locate
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            /* -------------------- SCREEN 2: HAZARD MAP -------------------- */
+            setMapSeverityFilter(sev) {
+                this.state.mapSeverityFilter = sev;
+                document.querySelectorAll('.map-sev-chip').forEach(btn => {
+                    const active = btn.getAttribute('data-map-sev') === sev;
+                    if (active) {
+                        btn.className = "map-sev-chip px-3 py-1 rounded-full bg-lime-400 text-navy-950 text-[11px] font-extrabold shrink-0";
+                    } else {
+                        const val = btn.getAttribute('data-map-sev');
+                        const color = val === 'High' ? 'text-red-400' : val === 'Medium' ? 'text-amber-400' : val === 'Low' ? 'text-sky-400' : val === 'Cleared' ? 'text-lime-400' : 'text-slate-300';
+                        btn.className = `map-sev-chip px-3 py-1 rounded-full bg-surface-900 border border-surface-800 ${color} text-[11px] font-bold shrink-0`;
+                    }
+                });
+                this.renderMap();
+            },
+
+            setMapTypeFilter(type) {
+                this.state.mapTypeFilter = type;
+                document.querySelectorAll('.map-type-chip').forEach(btn => {
+                    const active = btn.getAttribute('data-map-type') === type;
+                    btn.className = active
+                        ? "map-type-chip px-2.5 py-1 rounded-lg bg-surface-800 border border-lime-400/50 text-lime-400 text-[10px] font-mono font-bold shrink-0"
+                        : "map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0";
+                });
+                this.renderMap();
+            },
+
+            resetMapFilters() {
+                this.setMapSeverityFilter('ALL');
+                this.setMapTypeFilter('ALL');
+            },
+
+            recenterMap() {
+                this.acquireDeviceGPS(true);
+            },
+
+            selectMapMarker(hazardId) {
+                this.state.selectedMapHazardId = hazardId;
+                this.renderMap();
+            },
+
+            locateOnMap(hazardId) {
+                this.state.selectedMapHazardId = hazardId;
+                // Reset filters so the target marker is guaranteed to be visible
+                this.setMapSeverityFilter('ALL');
+                this.setMapTypeFilter('ALL');
+                this.navigate('map');
+            },
+
+            openHazardInHUD(hazardId) {
+                const activeList = this.getHUDAlerts();
+                const idx = activeList.findIndex(h => h.id === hazardId);
+                this.state.hudIndex = idx >= 0 ? idx : 0;
+                this.navigate('hud');
+            },
+
+            markHazardCleared(hazardId) {
+                const target = this.state.hazards.find(h => h.id === hazardId);
+                if (!target || target.severity === 'Cleared') return;
+                target.severity = 'Cleared';
+                target.title = `${target.type} (Cleared)`;
+                if (!target.isSample) {
+                    this.saveUserReportsToStorage();
+                }
+                this.renderAll();
+                this.showToast('Hazard status updated to Cleared.', 'lime');
+            },
+
+            renderMap() {
+                const filtered = this.state.hazards.filter(h => {
+                    const sevMatch = this.state.mapSeverityFilter === 'ALL' || h.severity === this.state.mapSeverityFilter;
+                    const typeMatch = this.state.mapTypeFilter === 'ALL' || h.type === this.state.mapTypeFilter;
+                    return sevMatch && typeMatch;
+                });
+
+                const emptyEl = document.getElementById('map-empty-overlay');
+                const pinsLayer = document.getElementById('map-pins-layer');
+                const detailCard = document.getElementById('map-detail-card');
+
+                if (filtered.length === 0) {
+                    emptyEl.classList.remove('hidden');
+                    pinsLayer.innerHTML = '';
+                    detailCard.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">No hazards match the selected filter criteria.</p>`;
+                    return;
+                }
+
+                emptyEl.classList.add('hidden');
+                if (!filtered.some(h => h.id === this.state.selectedMapHazardId)) {
+                    this.state.selectedMapHazardId = filtered[0].id;
+                }
+
+                pinsLayer.innerHTML = filtered.map(h => {
+                    const px = typeof h.mapX === 'number' ? h.mapX : 50;
+                    const py = typeof h.mapY === 'number' ? h.mapY : 50;
+                    const isSelected = h.id === this.state.selectedMapHazardId;
+
+                    let pinColor = 'bg-red-500 border-red-200 text-white';
+                    let ringColor = 'bg-red-500/35';
+                    if (h.severity === 'Medium') {
+                        pinColor = 'bg-amber-400 border-amber-100 text-navy-950';
+                        ringColor = 'bg-amber-400/35';
+                    } else if (h.severity === 'Low') {
+                        pinColor = 'bg-sky-400 border-sky-100 text-navy-950';
+                        ringColor = 'bg-sky-400/35';
+                    } else if (h.severity === 'Cleared') {
+                        pinColor = 'bg-lime-400 border-lime-100 text-navy-950';
+                        ringColor = 'bg-lime-400/35';
+                    }
+
+                    const hasCoords = typeof h.lat === 'number' && typeof h.lng === 'number' && !Number.isNaN(h.lat) && !Number.isNaN(h.lng);
+
+                    return `
+                        <button type="button" onclick="App.selectMapMarker('${h.id}')" style="left: ${px}%; top: ${py}%;" class="absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none">
+                            <div class="relative flex items-center justify-center">
+                                ${isSelected ? `<span class="absolute w-11 h-11 rounded-full border-2 border-white animate-ping"></span>` : ''}
+                                <span class="absolute w-8 h-8 rounded-full ${ringColor}"></span>
+                                <span class="relative w-6 h-6 rounded-full ${pinColor} border-2 font-mono text-[10px] font-extrabold flex items-center justify-center shadow-lg ${isSelected ? 'scale-125' : ''} transition-transform">
+                                    ${hasCoords ? '!' : '?'}
+                                </span>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+
+                // Render Selected Hazard Details Card
+                const sel = filtered.find(h => h.id === this.state.selectedMapHazardId) || filtered[0];
+                const sevClasses = this.getSeverityBadgeClasses(sel.severity);
+                const isConfirmed = this.state.confirmedIds.includes(sel.id);
+                const hasCoords = typeof sel.lat === 'number' && typeof sel.lng === 'number' && !Number.isNaN(sel.lat) && !Number.isNaN(sel.lng);
+                const distInfo = this.formatDistanceFromUser(sel);
+
+                const coordNotice = hasCoords
+                    ? `<span class="text-[10px] font-mono text-lime-400">GPS: ${sel.lat.toFixed(4)}° N, ${sel.lng.toFixed(4)}° E</span>`
+                    : `<span class="text-[10px] font-mono text-amber-400">⚠ No GPS coordinates stored for this report (approx. sector pin)</span>`;
+
+                const sourceTag = sel.isSample
+                    ? `<span class="px-2 py-0.5 rounded bg-surface-950 border border-surface-800 text-[9px] font-mono text-slate-400">DEMO</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-lime-400/15 border border-lime-400/40 text-[9px] font-mono font-bold text-lime-400">SAVED REPORT</span>`;
+
+                detailCard.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${sevClasses.pill}">${sel.severity}</span>
+                                <span class="px-2 py-0.5 rounded bg-surface-950 border border-surface-800 text-[10px] font-mono text-slate-300">${sel.type}</span>
+                                ${sourceTag}
+                            </div>
+                            <h3 class="text-sm font-extrabold text-white mt-1.5">${this.escapeHTML(sel.title)}</h3>
+                            <p class="text-[11px] text-slate-400">${this.escapeHTML(sel.location)} • <strong class="text-lime-400 font-mono">${distInfo.text}</strong></p>
+                            <p class="mt-0.5">${coordNotice}</p>
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-500 shrink-0">${sel.timestamp}</span>
+                    </div>
+
+                    <p class="text-xs text-slate-300 leading-relaxed">${this.escapeHTML(sel.description)}</p>
+
+                    <div class="pt-2 border-t border-surface-800 flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-mono text-slate-400"><strong class="text-white">${sel.confirmations}</strong> confirmations</span>
+                        <button type="button" onclick="App.confirmHazard('${sel.id}')" ${isConfirmed ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${isConfirmed ? 'bg-lime-400/15 border border-lime-400/40 text-lime-400 cursor-default' : 'bg-lime-400 hover:bg-lime-500 text-navy-950 active:scale-95'}">
+                            ${isConfirmed ? 'Confirmed ✓' : 'Confirm Hazard'}
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="App.openHazardInHUD('${sel.id}')" class="py-2 px-3 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-amber-400 active:scale-95 transition">Open Live Warning</button>
+                        <button type="button" onclick="App.markHazardCleared('${sel.id}')" ${sel.severity === 'Cleared' ? 'disabled' : ''} class="py-2 px-3 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold ${sel.severity === 'Cleared' ? 'text-lime-400/60 cursor-default' : 'text-lime-400 active:scale-95 transition'}">
+                            ${sel.severity === 'Cleared' ? 'Already Cleared' : 'Mark Cleared'}
+                        </button>
+                    </div>
+                `;
+            },
+
+            /* -------------------- SCREEN 3: REPORT HAZARD -------------------- */
+            handlePhotoUpload(event) {
+                const file = event.target.files && event.target.files[0];
+                const errEl = document.getElementById('err-photo');
+                const loader = document.getElementById('photo-loading-indicator');
+                const previewWrap = document.getElementById('photo-preview-wrapper');
+                const previewImg = document.getElementById('report-photo-preview');
+
+                errEl.classList.add('hidden');
+                if (!file) return;
+
+                if (!file.type.startsWith('image/')) {
+                    errEl.textContent = 'Invalid file type. Please select an image (JPG, PNG, WEBP).';
+                    errEl.classList.remove('hidden');
+                    event.target.value = '';
+                    return;
+                }
+
+                if (file.size > 4 * 1024 * 1024) {
+                    errEl.textContent = 'Image exceeds 4MB limit. Please choose a smaller road photo.';
+                    errEl.classList.remove('hidden');
+                    event.target.value = '';
+                    return;
+                }
+
+                loader.classList.remove('hidden');
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    loader.classList.add('hidden');
+                    this.state.form.photoDataUrl = e.target.result;
+                    previewImg.src = e.target.result;
+                    previewWrap.classList.remove('hidden');
+                };
+                reader.onerror = () => {
+                    loader.classList.add('hidden');
+                    errEl.textContent = 'Failed to read selected image file.';
+                    errEl.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            },
+
+            clearUploadedPhoto() {
+                this.state.form.photoDataUrl = '';
+                const input = document.getElementById('report-photo-input');
+                if (input) input.value = '';
+                document.getElementById('photo-preview-wrapper').classList.add('hidden');
+                document.getElementById('err-photo').classList.add('hidden');
+            },
+
+            fillDemoCorridorCoords() {
+                const lat = Number((23.5150 + Math.random() * 0.025).toFixed(5));
+                const lng = Number((87.2950 + Math.random() * 0.035).toFixed(5));
+                document.getElementById('report-lat-field').value = lat;
+                document.getElementById('report-lng-field').value = lng;
+                const locField = document.getElementById('report-location-field');
+                if (!locField.value.trim()) {
+                    locField.value = `NH-19 Durgapur Corridor (${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E)`;
+                }
+                const hint = document.getElementById('gps-status-hint');
+                hint.textContent = 'Demo corridor coordinates filled for indoor testing.';
+                hint.className = 'text-[10px] text-lime-400';
+                document.getElementById('err-location').classList.add('hidden');
+            },
+
+            updateGPSReadouts(position, sourceLabel = 'GPS') {
+                const lat = Number(position.coords.latitude.toFixed(6));
+                const lng = Number(position.coords.longitude.toFixed(6));
+                const accuracy = Math.round(position.coords.accuracy || 0);
+                this.state.userGPS = { lat, lng, accuracy };
+                this.state.gpsLastUpdated = new Date();
+                this.state.gpsError = '';
+                const shortCoords = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                const homeChip = document.getElementById('home-gps-chip');
+                const mapReadout = document.getElementById('map-gps-readout');
+                const hudGpsText = document.getElementById('hud-gps-status-text');
+                const profileGps = document.getElementById('profile-gps-status');
+                if (homeChip) { homeChip.textContent = `GPS: ${shortCoords}`; homeChip.className = 'text-[10px] font-mono text-lime-400'; }
+                if (mapReadout) mapReadout.textContent = `User GPS: ${shortCoords}`;
+                if (hudGpsText) hudGpsText.textContent = `${sourceLabel} (${shortCoords}) — accuracy ±${accuracy}m`;
+                if (profileGps) profileGps.textContent = `Granted (${shortCoords}, ±${accuracy}m)`;
+                const latField = document.getElementById('report-lat-field');
+                const lngField = document.getElementById('report-lng-field');
+                const locField = document.getElementById('report-location-field');
+                if (latField) latField.value = lat;
+                if (lngField) lngField.value = lng;
+                if (locField && !locField.value.trim()) locField.value = `GPS Sector (${shortCoords})`;
+                const hint = document.getElementById('gps-status-hint');
+                if (hint) hint.textContent = `GPS update: ${this.state.gpsLastUpdated.toLocaleTimeString()} • ±${accuracy}m accuracy`;
+            },
+
+            toggleLiveGPS() {
+                const button = document.getElementById('btn-live-gps');
+                if (!navigator.geolocation || !window.isSecureContext) {
+                    this.showToast(this.getGeolocationErrorMessage(null), 'amber');
+                    return;
+                }
+                if (this.state.gpsWatchId !== null) {
+                    navigator.geolocation.clearWatch(this.state.gpsWatchId);
+                    this.state.gpsWatchId = null;
+                    if (button) { button.textContent = 'Start Live GPS Tracking'; button.className = 'w-full px-3 py-2 rounded-xl bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-bold active:scale-95 transition'; }
+                    this.showToast('Live GPS tracking stopped.', 'amber');
+                    return;
+                }
+                if (button) { button.textContent = 'Stop Live GPS Tracking'; button.className = 'w-full px-3 py-2 rounded-xl bg-lime-400/15 border border-lime-400/40 text-lime-400 text-[10px] font-bold active:scale-95 transition'; }
+                const hint = document.getElementById('gps-status-hint');
+                if (hint) hint.textContent = 'Live GPS active — move outdoors for updated coordinates.';
+                this.state.gpsWatchId = navigator.geolocation.watchPosition(
+                    (position) => { this.updateGPSReadouts(position, 'Live GPS'); this.renderAll(); },
+                    (error) => { this.state.gpsError = this.getGeolocationErrorMessage(error); if (hint) hint.textContent = this.state.gpsError; this.showToast(this.state.gpsError, 'amber'); },
+                    { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
+                );
+                this.showToast('Live GPS tracking started. Location updates as the device moves.', 'lime');
+            },
+
+
+            fetchGPSLocation() {
+                const btn = document.getElementById('btn-fetch-gps');
+                const label = document.getElementById('gps-btn-label');
+                const locField = document.getElementById('report-location-field');
+                const latField = document.getElementById('report-lat-field');
+                const lngField = document.getElementById('report-lng-field');
+                const hint = document.getElementById('gps-status-hint');
+                const errLoc = document.getElementById('err-location');
+
+                errLoc.classList.add('hidden');
+
+                if (!window.isSecureContext) {
+                    const msg = this.getGeolocationErrorMessage(null);
+                    hint.textContent = msg;
+                    hint.className = 'text-[10px] text-amber-400';
+                    errLoc.textContent = msg;
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+                if (!navigator.geolocation) {
+                    const msg = this.getGeolocationErrorMessage(null);
+                    hint.textContent = msg;
+                    hint.className = 'text-[10px] text-amber-400';
+                    errLoc.textContent = msg;
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+
+                btn.disabled = true;
+                label.textContent = 'Locating...';
+                hint.textContent = 'Requesting device GPS permission & coordinates...';
+                hint.className = 'text-[10px] text-slate-400';
+
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        btn.disabled = false;
+                        label.textContent = 'Fetch GPS';
+                        this.updateGPSReadouts(pos, 'GPS fix');
+                        hint.className = 'text-[10px] text-lime-400 font-semibold';
+                        this.renderAll();
+                    },
+                    (err) => {
+                        btn.disabled = false;
+                        label.textContent = 'Fetch GPS';
+                        const msg = this.getGeolocationErrorMessage(err);
+                        hint.textContent = msg;
+                        hint.className = 'text-[10px] text-amber-400';
+                        errLoc.textContent = msg;
+                        errLoc.classList.remove('hidden');
+                    },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                );
+            },
+
+            selectReportType(type) {
+                this.state.form.type = type;
+                document.querySelectorAll('.rep-type-btn').forEach(btn => {
+                    const active = btn.getAttribute('data-type') === type;
+                    btn.className = active
+                        ? "rep-type-btn p-2.5 rounded-xl bg-lime-400/15 border-2 border-lime-400 text-left transition"
+                        : "rep-type-btn p-2.5 rounded-xl bg-surface-950 border border-surface-800 text-left transition";
+                });
+            },
+
+            selectReportSeverity(sev) {
+                this.state.form.severity = sev;
+                document.querySelectorAll('.rep-sev-btn').forEach(btn => {
+                    const val = btn.getAttribute('data-sev');
+                    if (val !== sev) {
+                        btn.className = "rep-sev-btn py-2 rounded-xl bg-surface-950 border border-surface-800 text-xs font-bold text-slate-300 transition";
+                    } else if (sev === 'High') {
+                        btn.className = "rep-sev-btn py-2 rounded-xl bg-red-500/20 border-2 border-red-500 text-xs font-extrabold text-red-400 transition";
+                    } else if (sev === 'Medium') {
+                        btn.className = "rep-sev-btn py-2 rounded-xl bg-amber-400/20 border-2 border-amber-400 text-xs font-extrabold text-amber-300 transition";
+                    } else {
+                        btn.className = "rep-sev-btn py-2 rounded-xl bg-lime-400/20 border-2 border-lime-400 text-xs font-extrabold text-lime-400 transition";
+                    }
+                });
+            },
+
+            submitHazardReport(event) {
+                event.preventDefault();
+                const locVal = document.getElementById('report-location-field').value.trim();
+                const latRaw = document.getElementById('report-lat-field').value.trim();
+                const lngRaw = document.getElementById('report-lng-field').value.trim();
+                const descVal = document.getElementById('report-desc-field').value.trim();
+                const errLoc = document.getElementById('err-location');
+                const errDesc = document.getElementById('err-desc');
+
+                errLoc.classList.add('hidden');
+                errDesc.classList.add('hidden');
+
+                let valid = true;
+                if (locVal.length < 3) {
+                    errLoc.textContent = 'Please enter a road/landmark location or fetch your current GPS.';
+                    errLoc.classList.remove('hidden');
+                    valid = false;
+                }
+                if (descVal.length < 5) {
+                    errDesc.textContent = 'Please provide a brief description (at least 5 characters) for drivers.';
+                    errDesc.classList.remove('hidden');
+                    valid = false;
+                }
+                if (!valid) return;
+
+                let parsedLat = latRaw !== '' ? Number(latRaw) : null;
+                let parsedLng = lngRaw !== '' ? Number(lngRaw) : null;
+                // Latitude and longitude are a pair: don't silently discard bad input or create half-pins.
+                if ((latRaw === '') !== (lngRaw === '')) {
+                    errLoc.textContent = 'Enter both latitude and longitude, or leave both blank.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+                if (parsedLat !== null && (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90)) {
+                    errLoc.textContent = 'Latitude must be between -90 and 90.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+                if (parsedLng !== null && (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)) {
+                    errLoc.textContent = 'Longitude must be between -180 and 180.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+
+                // Map coordinate projection
+                const mapX = parsedLng !== null ? Math.max(14, Math.min(86, Math.round(50 + ((parsedLng % 0.1) * 360)))) : Math.floor(28 + Math.random() * 44);
+                const mapY = parsedLat !== null ? Math.max(16, Math.min(84, Math.round(50 - ((parsedLat % 0.1) * 360)))) : Math.floor(28 + Math.random() * 44);
+
+                // IDs must not collide with existing/sample IDs when multiple reports are submitted.
+                let newId;
+                do {
+                    const token = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                        ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+                        : `${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+                    newId = `HAZ-${token}`;
+                } while (this.state.hazards.some(h => h.id === newId));
+                const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                const newHazard = {
+                    id: newId,
+                    type: this.state.form.type,
+                    severity: this.state.form.severity,
+                    title: `${this.state.form.type} Reported — Driver Alert`,
+                    location: locVal,
+                    lat: parsedLat,
+                    lng: parsedLng,
+                    timestamp: `Today, ${nowStr}`,
+                    confirmations: 1,
+                    isSample: false,
+                    mapX,
+                    mapY,
+                    description: descVal,
+                    photoUrl: this.state.form.photoDataUrl || ''
+                };
+
+                this.state.hazards.unshift(newHazard);
+                this.state.confirmedIds.push(newId);
+                this.state.lastSubmittedId = newId;
+                this.state.selectedMapHazardId = newId;
+                this.state.hudIndex = 0;
+
+                if (!this.saveUserReportsToStorage()) {
+                    // Roll back in-memory changes so the UI doesn't show an unsaved report as successful.
+                    this.state.hazards = this.state.hazards.filter(h => h.id !== newId);
+                    this.state.confirmedIds = this.state.confirmedIds.filter(id => id !== newId);
+                    this.state.lastSubmittedId = null;
+                    this.state.selectedMapHazardId = this.state.hazards[0]?.id || null;
+                    return;
+                }
+                this.saveConfirmationsToStorage();
+                this.renderAll();
+
+                // Show Success View
+                document.getElementById('hazard-report-form').classList.add('hidden');
+                document.getElementById('report-success-view').classList.remove('hidden');
+                document.getElementById('success-report-id').textContent = `SAVED REPORT #${newId}`;
+                document.getElementById('success-report-summary').textContent = `${newHazard.type} (${newHazard.severity} Severity) at ${newHazard.location} is saved on this device only. Online sharing is not enabled yet.`;
+                this.showToast('Hazard report saved locally!', 'lime');
+            },
+
+            viewLastSubmittedOnMap() {
+                if (this.state.lastSubmittedId) {
+                    this.locateOnMap(this.state.lastSubmittedId);
+                } else {
+                    this.navigate('map');
+                }
+            },
+
+            resetReportForm() {
+                document.getElementById('hazard-report-form').reset();
+                this.clearUploadedPhoto();
+                this.selectReportType('Pothole');
+                this.selectReportSeverity('Medium');
+                document.getElementById('err-location').classList.add('hidden');
+                document.getElementById('err-desc').classList.add('hidden');
+                document.getElementById('report-success-view').classList.add('hidden');
+                document.getElementById('hazard-report-form').classList.remove('hidden');
+            },
+
+            /* -------------------- SCREEN 4: LIVE WARNING HUD -------------------- */
+            getHUDAlerts() {
+                const active = this.state.hazards.filter(h => h.severity !== 'Cleared');
+                const pool = active.length > 0 ? [...active] : [...this.state.hazards];
+                // Sort by Haversine distance when userGPS is available
+                if (this.state.userGPS) {
+                    pool.sort((a, b) => this.formatDistanceFromUser(a).km - this.formatDistanceFromUser(b).km);
+                }
+                return pool;
+            },
+
+            cycleHUDAlert() {
+                const list = this.getHUDAlerts();
+                if (list.length === 0) return;
+                this.state.hudIndex = (this.state.hudIndex + 1) % list.length;
+                this.renderHUD();
+                if (this.state.settings.voiceAlerts) {
+                    this.speakCurrentHUDAlert();
+                }
+            },
+
+            toggleVoiceAlerts() {
+                this.state.settings.voiceAlerts = !this.state.settings.voiceAlerts;
+                this.saveSettingsToStorage();
+                this.renderHUD();
+                this.renderProfile();
+                if (!this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+                this.showToast(`Voice alerts ${this.state.settings.voiceAlerts ? 'ON' : 'OFF'}.`, 'lime');
+            },
+
+            speakCurrentHUDAlert() {
+                if (!('speechSynthesis' in window)) {
+                    this.showToast('Text-to-speech is not supported in this browser.', 'amber');
+                    return;
+                }
+                if (!this.state.settings.voiceAlerts) {
+                    this.showToast('Voice is currently OFF. Toggle Voice ON to hear alerts.', 'amber');
+                    return;
+                }
+                const list = this.getHUDAlerts();
+                const current = list[this.state.hudIndex] || list[0];
+                if (!current) return;
+
+                const distInfo = this.formatDistanceFromUser(current);
+                const distPhrase = distInfo.available ? `in ${distInfo.text}` : 'ahead';
+                const msg = `Warning. ${current.type} ${distPhrase} at ${current.location}. Slow down immediately.`;
+
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(msg);
+                    utter.rate = 1.02;
+                    window.speechSynthesis.speak(utter);
+                    this.showToast(`Voice Alert: "${current.type.toUpperCase()} AHEAD — SLOW DOWN"`, 'red');
+                } catch (e) {
+                    this.showToast('Unable to play speech synthesis alert.', 'amber');
+                }
+            },
+
+            renderHUD() {
+                const voiceBtn = document.getElementById('hud-voice-toggle');
+                const voiceLbl = document.getElementById('hud-voice-label');
+                if (this.state.settings.voiceAlerts) {
+                    voiceBtn.className = "px-3 py-1.5 rounded-xl bg-lime-400/15 border border-lime-400/40 text-lime-400 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition";
+                    voiceLbl.textContent = "Voice: ON";
+                } else {
+                    voiceBtn.className = "px-3 py-1.5 rounded-xl bg-surface-900 border border-surface-800 text-slate-400 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition";
+                    voiceLbl.textContent = "Voice: OFF";
+                }
+
+                const list = this.getHUDAlerts();
+                if (this.state.hudIndex >= list.length) this.state.hudIndex = 0;
+                const item = list[this.state.hudIndex];
+                if (!item) return;
+
+                const distInfo = this.formatDistanceFromUser(item);
+                const isHigh = item.severity === 'High';
+                const isCleared = item.severity === 'Cleared';
+
+                const card = document.getElementById('hud-main-card');
+                const srcTag = document.getElementById('hud-source-tag');
+                const sevBadge = document.getElementById('hud-severity-badge');
+                const ring = document.getElementById('hud-beacon-ring');
+                const core = document.getElementById('hud-beacon-core');
+                const distVal = document.getElementById('hud-distance-val');
+
+                srcTag.textContent = item.isSample ? 'DEMO' : 'SAVED REPORT';
+                sevBadge.textContent = `${item.severity.toUpperCase()} SEVERITY`;
+                document.getElementById('hud-hazard-type').textContent = `${item.type.toUpperCase()} DETECTED`;
+                document.getElementById('hud-warning-headline').textContent = isCleared
+                    ? `${item.type.toUpperCase()} CLEARED — PROCEED SAFELY`
+                    : `${item.type.toUpperCase()} AHEAD — SLOW DOWN`;
+                document.getElementById('hud-location-sub').textContent = item.location;
+                distVal.textContent = distInfo.text;
+                document.getElementById('hud-speed-val').textContent = isHigh ? '25 km/h' : isCleared ? '50 km/h' : '35 km/h';
+
+                if (isCleared) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-lime-950/50 via-surface-900 to-navy-950 border-2 border-lime-400/60 shadow-glow-lime text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-lime-400 text-navy-950 text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-lime-400/30 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-lime-400/20 border-2 border-lime-400 flex items-center justify-center text-lime-400";
+                    distVal.className = "text-lg font-black font-mono text-lime-400 mt-0.5";
+                } else if (isHigh) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-red-950/75 via-surface-900 to-navy-950 border-2 border-red-500/70 shadow-glow-red text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-red-500/35 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-red-400";
+                    distVal.className = "text-lg font-black font-mono text-red-400 mt-0.5";
+                } else {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-amber-950/65 via-surface-900 to-navy-950 border-2 border-amber-400/70 shadow-glow-amber text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-amber-400 text-navy-950 text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-amber-400/35 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-400";
+                    distVal.className = "text-lg font-black font-mono text-amber-400 mt-0.5";
+                }
+            },
+
+            /* -------------------- SCREEN 5: COMMUNITY FEED -------------------- */
+            setCommunityFilter(filter) {
+                this.state.communityFilter = filter;
+                document.querySelectorAll('.feed-tab-btn').forEach(btn => {
+                    const active = btn.getAttribute('data-feed-tab') === filter;
+                    btn.className = active
+                        ? "feed-tab-btn py-1.5 rounded-lg bg-lime-400 text-navy-950 text-[11px] font-extrabold transition"
+                        : "feed-tab-btn py-1.5 rounded-lg text-slate-300 text-[11px] font-bold transition";
+                });
+                this.renderFeed();
+            },
+
+            confirmHazard(hazardId) {
+                if (this.state.confirmedIds.includes(hazardId)) {
+                    this.showToast('You have already confirmed this hazard.', 'amber');
+                    return;
+                }
+                const target = this.state.hazards.find(h => h.id === hazardId);
+                if (!target) return;
+
+                target.confirmations = (target.confirmations || 0) + 1;
+                this.state.confirmedIds.push(hazardId);
+
+                if (!target.isSample) {
+                    this.saveUserReportsToStorage();
+                }
+                this.saveConfirmationsToStorage();
+                this.renderAll();
+                this.showToast('Hazard confirmed! Driver trust score updated.', 'lime');
+            },
+
+            renderFeed() {
+                let filtered = this.state.hazards;
+                if (this.state.communityFilter === 'SAVED') {
+                    filtered = this.state.hazards.filter(h => !h.isSample);
+                } else if (this.state.communityFilter === 'DEMO') {
+                    filtered = this.state.hazards.filter(h => h.isSample);
+                }
+
+                const listEl = document.getElementById('community-feed-list');
+                if (filtered.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="p-6 rounded-2xl bg-surface-900 border border-surface-800 text-center space-y-2.5">
+                            <p class="text-sm font-extrabold text-white">No Reports in This View</p>
+                            <p class="text-xs text-slate-400">Submit a road hazard report to populate your Saved Reports feed.</p>
+                            <button type="button" onclick="App.navigate('report')" class="px-4 py-2 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold">Report Road Hazard</button>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = filtered.map(h => {
+                    const sevClasses = this.getSeverityBadgeClasses(h.severity);
+                    const isConfirmed = this.state.confirmedIds.includes(h.id);
+                    const distInfo = this.formatDistanceFromUser(h);
+                    const sourceBadge = h.isSample
+                        ? `<span class="px-2 py-0.5 rounded bg-surface-950 border border-surface-800 text-[9px] font-mono text-slate-400">DEMO</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-lime-400/15 border border-lime-400/40 text-[9px] font-mono font-bold text-lime-400">SAVED REPORT</span>`;
+
+                    const photoBlock = h.photoUrl
+                        ? `<div class="w-full h-32 rounded-xl overflow-hidden bg-surface-950 border border-surface-800">
+                               <img src="${h.photoUrl}" alt="${this.escapeHTML(h.type)}" class="w-full h-full object-cover">
+                           </div>`
+                        : '';
+
+                    return `
+                        <article class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${sevClasses.pill}">${h.severity}</span>
+                                    ${sourceBadge}
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-400">${h.timestamp}</span>
+                            </div>
+
+                            ${photoBlock}
+
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-mono font-bold text-lime-400 uppercase">${h.type} • ${distInfo.text}</span>
+                                </div>
+                                <h3 class="text-sm font-extrabold text-white mt-0.5">${this.escapeHTML(h.title)}</h3>
+                                <p class="text-[11px] text-slate-400">${this.escapeHTML(h.location)}</p>
+                                <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${this.escapeHTML(h.description)}</p>
+                            </div>
+
+                            <div class="pt-2.5 border-t border-surface-800 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-mono text-slate-400"><strong class="text-white">${h.confirmations}</strong> confirmations</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="App.locateOnMap('${h.id}')" class="px-2.5 py-1.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-slate-200 active:scale-95 transition">
+                                        Locate
+                                    </button>
+                                    <button type="button" onclick="App.confirmHazard('${h.id}')" ${isConfirmed ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition ${isConfirmed ? 'bg-lime-400/15 border border-lime-400/40 text-lime-400 cursor-default' : 'bg-lime-400 hover:bg-lime-500 text-navy-950 active:scale-95'}">
+                                        ${isConfirmed ? 'Confirmed ✓' : 'Confirm Hazard'}
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+            },
+
+            /* -------------------- SCREEN 6: PROFILE & SETTINGS -------------------- */
+            toggleSetting(key) {
+                if (!Object.prototype.hasOwnProperty.call(this.state.settings, key)) return;
+                this.state.settings[key] = !this.state.settings[key];
+                this.saveSettingsToStorage();
+                this.renderHUD();
+                this.renderProfile();
+                const label = key === 'pushNotifications' ? 'Push Hazard Alerts' : 'Auto Voice Warnings';
+                this.showToast(`${label} ${this.state.settings[key] ? 'ON' : 'OFF'}.`, 'lime');
+            },
+
+            verifyLocationPermission() {
+                this.acquireDeviceGPS(true);
+            },
+
+            requestResetData() {
+                this.state.resetPending = true;
+                document.getElementById('reset-default-actions').classList.add('hidden');
+                document.getElementById('reset-confirm-actions').classList.remove('hidden');
+                const hint = document.getElementById('reset-data-hint');
+                hint.textContent = 'Confirm wipe of all saved reports & preferences?';
+                hint.className = 'text-[10px] text-red-400 font-semibold';
+            },
+
+            cancelResetData() {
+                this.state.resetPending = false;
+                document.getElementById('reset-confirm-actions').classList.add('hidden');
+                document.getElementById('reset-default-actions').classList.remove('hidden');
+                const hint = document.getElementById('reset-data-hint');
+                hint.textContent = 'Clear saved reports, confirmations & settings';
+                hint.className = 'text-[10px] text-slate-400';
+            },
+
+            confirmResetData() {
+                try {
+                    localStorage.removeItem(STORAGE_KEYS.USER_REPORTS);
+                    localStorage.removeItem(STORAGE_KEYS.CONFIRMED_IDS);
+                    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
+                } catch (e) {}
+
+                this.state.resetPending = false;
+                this.state.hazards = [...DEFAULT_SAMPLE_HAZARDS];
+                this.state.confirmedIds = [];
+                this.state.settings = { pushNotifications: true, voiceAlerts: true };
+                this.state.hudIndex = 0;
+                this.state.selectedMapHazardId = DEFAULT_SAMPLE_HAZARDS[0].id;
+                this.cancelResetData();
+                this.renderAll();
+                this.showToast('All local reports, confirmations & settings cleared.', 'lime');
+            },
+
+            renderProfile() {
+                const userReportsCount = this.state.hazards.filter(h => !h.isSample).length;
+                document.getElementById('profile-driver-id').textContent = `ID: ${this.state.driverId}`;
+                document.getElementById('profile-contribution-summary').textContent = `${userReportsCount} saved report(s) • ${this.state.confirmedIds.length} confirmation(s)`;
+
+                ['pushNotifications', 'voiceAlerts'].forEach(key => {
+                    const btn = document.getElementById(`toggle-${key}`);
+                    const active = !!this.state.settings[key];
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', String(active));
+                        btn.className = active
+                            ? "w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0"
+                            : "w-12 h-6 rounded-full bg-surface-800 p-0.5 transition-colors flex items-center justify-start shrink-0";
+                    }
+                });
+            },
+
+            /* -------------------- TOAST HELPER -------------------- */
+            showToast(msg, tone = 'lime') {
+                const banner = document.getElementById('toast-banner');
+                const textEl = document.getElementById('toast-message');
+                if (!banner || !textEl) return;
+
+                textEl.textContent = msg;
+                const borderClass = tone === 'red'
+                    ? 'border-red-500/70'
+                    : tone === 'amber'
+                        ? 'border-amber-400/70'
+                        : 'border-lime-400/60';
+                banner.className = `absolute top-16 left-3 right-3 z-50 px-3.5 py-2.5 rounded-xl bg-surface-900 border ${borderClass} shadow-xl flex items-center justify-between gap-2 text-xs font-semibold text-white transition-all`;
+                banner.classList.remove('hidden');
+
+                if (this._toastTimer) clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => {
+                    this.hideToast();
+                }, 3600);
+            },
+
+            hideToast() {
+                const banner = document.getElementById('toast-banner');
+                if (banner) banner.classList.add('hidden');
+            }
+        };
+
+        // Boot application on DOM ready
+        window.addEventListener('DOMContentLoaded', () => {
+            App.init();
+        });
+    </script>
+</body>
+</html>
