@@ -121,7 +121,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.2</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.3</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -1239,11 +1239,42 @@
             },
 
             locateOnMap(hazardId) {
+                const target = this.state.hazards.find(h => h.id === hazardId);
+                if (!target) {
+                    this.showToast('This saved hazard could not be found. Refresh the app and try again.', 'amber');
+                    return;
+                }
                 this.state.selectedMapHazardId = hazardId;
-                // Reset filters so the target marker is guaranteed to be visible
+                // Clear filters so the selected hazard is visible on the real map.
                 this.setMapSeverityFilter('ALL');
                 this.setMapTypeFilter('ALL');
                 this.navigate('map');
+
+                // Wait for the map container/layers to become visible, then zoom to
+                // the selected hazard and open its own popup (not the phone GPS).
+                setTimeout(() => {
+                    if (!this.realMap) this.initRealMap();
+                    if (!this.realMap || !this.realHazardLayer) {
+                        this.showToast('Map is still loading. Please tap Locate once more.', 'amber');
+                        return;
+                    }
+                    const lat = Number(target.lat);
+                    const lng = Number(target.lng);
+                    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+                        this.showToast('This report has no valid GPS coordinates.', 'amber');
+                        return;
+                    }
+                    this.realMap.invalidateSize();
+                    this.realMap.setView([lat, lng], 18, { animate: true });
+                    let found = false;
+                    this.realHazardLayer.eachLayer(marker => {
+                        if (marker.options && marker.options.hazardId === hazardId) {
+                            marker.openPopup();
+                            found = true;
+                        }
+                    });
+                    if (!found) this.showToast('Hazard location centered; marker is refreshing.', 'amber');
+                }, 450);
             },
 
             openHazardInHUD(hazardId) {
@@ -1311,7 +1342,7 @@
                 filtered.forEach(h => {
                     const color = h.severity === 'High' ? '#ef4444' : h.severity === 'Medium' ? '#f59e0b' : h.severity === 'Low' ? '#38bdf8' : '#a3e635';
                     const icon = L.divIcon({className:'',html:`<div style="width:24px;height:24px;border-radius:50%;background:${color};border:2px solid white;color:#07111f;font-weight:900;text-align:center;line-height:20px;box-shadow:0 2px 8px #0009">!</div>`,iconSize:[24,24],iconAnchor:[12,12]});
-                    L.marker([Number(h.lat), Number(h.lng)], {icon}).bindPopup(`<b>${this.escapeHTML(h.title || h.type)}</b><br>${this.escapeHTML(h.severity || 'Unverified')}<br>${this.escapeHTML(h.location || '')}`).addTo(this.realHazardLayer);
+                    L.marker([Number(h.lat), Number(h.lng)], {icon, hazardId: h.id}).bindPopup(`<b>${this.escapeHTML(h.title || h.type)}</b><br>${this.escapeHTML(h.severity || 'Unverified')}<br>${this.escapeHTML(h.location || '')}`).addTo(this.realHazardLayer);
                 });
             },
 
@@ -2064,6 +2095,12 @@
                 if (banner) banner.classList.add('hidden');
             }
         };
+
+        // If Android Chrome restores an older page from its back-forward cache,
+        // reload the current GitHub Pages document so the latest app version is used.
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) window.location.reload();
+        });
 
         // Boot application on DOM ready
         window.addEventListener('DOMContentLoaded', () => {
