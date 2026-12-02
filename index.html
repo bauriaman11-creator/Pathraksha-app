@@ -91,6 +91,8 @@
             scrollbar-width: none;
         }
     </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>#real-road-map{height:100%;width:100%;background:#0b1220}.leaflet-container{font-family:inherit}.leaflet-control-attribution{font-size:9px!important}</style>
 </head>
 <body class="flex items-center justify-center bg-[#04070D] font-sans antialiased">
 
@@ -301,48 +303,12 @@
                     <button type="button" onclick="App.setMapTypeFilter('Debris')" data-map-type="Debris" class="map-type-chip px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-slate-300 text-[10px] font-mono font-bold shrink-0">Debris</button>
                 </div>
 
-                <!-- Interactive Tactical Vector Map Canvas -->
-                <div class="relative w-full h-64 rounded-2xl bg-[#080E1A] border border-surface-800 overflow-hidden shadow-inner">
-                    <!-- Vector Street Grid & Corridor Lines -->
-                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 260" preserveAspectRatio="none">
-                        <defs>
-                            <pattern id="tacticalGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-                                <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.7" stroke-opacity="0.5"/>
-                            </pattern>
-                        </defs>
-                        <rect width="400" height="260" fill="url(#tacticalGrid)"/>
-                        <!-- Primary Highway NH-19 Corridor -->
-                        <path d="M -10 215 Q 135 160 225 125 T 415 45" fill="none" stroke="#1E293B" stroke-width="14" stroke-linecap="round"/>
-                        <path d="M -10 215 Q 135 160 225 125 T 415 45" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 6"/>
-                        <!-- Secondary Ring Road -->
-                        <path d="M 75 -10 L 145 145 L 285 270" fill="none" stroke="#1E293B" stroke-width="10"/>
-                        <path d="M 30 70 L 370 205" fill="none" stroke="#1E293B" stroke-width="7"/>
-                        <!-- Sector Water Body Accent -->
-                        <path d="M 295 165 Q 340 155 375 185 T 395 245 L 285 245 Z" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
-                    </svg>
-
-                    <!-- Sector Labels -->
-                    <span class="absolute top-2.5 left-3 px-2 py-0.5 rounded bg-navy-950/85 border border-surface-800 text-[9px] font-mono text-slate-400">SECTOR NH-19 • CORRIDOR GRID</span>
-                    <span id="map-gps-readout" class="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-navy-950/85 border border-surface-800 text-[9px] font-mono text-lime-400">User GPS: Standby</span>
-
-                    <!-- User Vehicle Position Marker -->
-                    <div id="map-user-pin" style="left: 48%; top: 56%;" class="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10">
-                        <div class="relative flex items-center justify-center">
-                            <span class="absolute w-9 h-9 rounded-full bg-sky-400/30 animate-pulse-ring"></span>
-                            <span class="relative w-4 h-4 rounded-full bg-sky-400 border-2 border-white shadow-md"></span>
-                            <span class="absolute top-5 px-1.5 py-0.2 rounded bg-sky-950/90 border border-sky-400/50 text-[8px] font-mono font-bold text-sky-300 whitespace-nowrap">YOU</span>
-                        </div>
-                    </div>
-
-                    <!-- Dynamic Hazard Pins Layer -->
-                    <div id="map-pins-layer" class="absolute inset-0 z-20"></div>
-
-                    <!-- Empty Filter State Overlay -->
-                    <div id="map-empty-overlay" class="hidden absolute inset-0 z-30 bg-navy-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
-                        <p class="text-xs font-bold text-white">No Hazards Match Active Filters</p>
-                        <p class="text-[11px] text-slate-400 mt-1">Reset severity or hazard type filters to display markers.</p>
-                        <button type="button" onclick="App.resetMapFilters()" class="mt-2.5 px-3 py-1.5 rounded-xl bg-lime-400 text-navy-950 text-[11px] font-extrabold">Reset Map Filters</button>
-                    </div>
+                <!-- Real street map powered by OpenStreetMap / Leaflet -->
+                <div class="relative w-full h-80 rounded-2xl bg-[#080E1A] border border-surface-800 overflow-hidden shadow-inner">
+                    <div id="real-road-map" aria-label="Real road map showing your current location and reported hazards"></div>
+                    <div class="absolute top-2 left-2 z-[500] px-2 py-1 rounded bg-navy-950/90 border border-surface-700 text-[9px] font-mono text-slate-200">LIVE STREET MAP</div>
+                    <button type="button" onclick="App.recenterMap()" class="absolute top-2 right-2 z-[500] px-3 py-2 rounded-lg bg-lime-400 text-navy-950 text-[10px] font-extrabold shadow-lg">◎ My Location</button>
+                    <span id="map-gps-readout" class="absolute bottom-2 left-2 z-[500] px-2 py-1 rounded bg-navy-950/90 border border-surface-700 text-[9px] font-mono text-lime-300">User GPS: Waiting for permission</span>
                 </div>
 
                 <!-- Map Legend -->
@@ -706,9 +672,10 @@
         </nav>
     </div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.0.2 — HTTPS GPS PERMISSION DIAGNOSTICS
+           PATHRAKSHA v1.1.0 — REAL STREET MAP + LIVE PHONE GPS
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -939,6 +906,11 @@
                     backBtn.classList.toggle('hidden', screen === 'home');
                 }
 
+                if (screen === 'map') {
+                    this.renderMap();
+                    setTimeout(() => { if (this.realMap) this.realMap.invalidateSize(); else this.initRealMap(); }, 180);
+                }
+
                 // Manage history stack
                 if (pushHistory) {
                     const last = this.state.navHistory[this.state.navHistory.length - 1];
@@ -1050,6 +1022,7 @@
                         if (mapReadout) mapReadout.textContent = `User GPS: ${coordStr}`;
                         if (hudGpsText) hudGpsText.textContent = `Live GPS locked (${coordStr}) — sorted by distance.`;
                         if (profileGps) profileGps.textContent = `Granted (${coordStr})`;
+                        this.updateRealMapUserMarker();
 
                         this.renderAll();
                         if (showFeedback) this.showToast('Device GPS coordinates locked!', 'lime');
@@ -1255,7 +1228,9 @@
             },
 
             recenterMap() {
+                if (this.state.userGPS && this.realMap) { this.realMap.setView([this.state.userGPS.lat, this.state.userGPS.lng], 17); this.updateRealMapUserMarker(); }
                 this.acquireDeviceGPS(true);
+                this.showToast('Centering map on your phone GPS…', 'lime');
             },
 
             selectMapMarker(hazardId) {
@@ -1290,6 +1265,56 @@
                 this.showToast('Hazard status updated to Cleared.', 'lime');
             },
 
+            initRealMap() {
+                const el = document.getElementById('real-road-map');
+                if (!el || !window.L) {
+                    const readout = document.getElementById('map-gps-readout');
+                    if (readout) readout.textContent = 'Map library unavailable. Check internet connection.';
+                    return;
+                }
+                if (!this.realMap) {
+                    const start = this.state.userGPS ? [this.state.userGPS.lat, this.state.userGPS.lng] : [23.4676, 86.4759];
+                    this.realMap = L.map(el, { zoomControl: true }).setView(start, this.state.userGPS ? 16 : 12);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    }).addTo(this.realMap);
+                    this.realHazardLayer = L.layerGroup().addTo(this.realMap);
+                    this.realUserLayer = L.layerGroup().addTo(this.realMap);
+                }
+                this.realMap.invalidateSize();
+                this.updateRealMapUserMarker();
+                this.updateRealMapHazards();
+            },
+
+            updateRealMapUserMarker() {
+                if (!this.realMap || !window.L || !this.realUserLayer) return;
+                this.realUserLayer.clearLayers();
+                if (!this.state.userGPS) return;
+                const g = this.state.userGPS;
+                const userIcon = L.divIcon({ className: '', html: '<div style="width:20px;height:20px;border-radius:50%;background:#38bdf8;border:4px solid white;box-shadow:0 0 0 9px #38bdf855"></div>', iconSize:[20,20], iconAnchor:[10,10] });
+                L.marker([g.lat, g.lng], {icon:userIcon}).bindPopup(`<b>You are here</b><br>${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}<br>Accuracy ±${g.accuracy || '?'}m`).addTo(this.realUserLayer);
+                if (this.state.activeScreen === 'map' && !this.realMapUserCentered) {
+                    this.realMap.setView([g.lat, g.lng], 16);
+                    this.realMapUserCentered = true;
+                }
+            },
+
+            updateRealMapHazards() {
+                if (!this.realMap || !window.L || !this.realHazardLayer) return;
+                this.realHazardLayer.clearLayers();
+                const filtered = this.state.hazards.filter(h => {
+                    const sevMatch = this.state.mapSeverityFilter === 'ALL' || h.severity === this.state.mapSeverityFilter;
+                    const typeMatch = this.state.mapTypeFilter === 'ALL' || h.type === this.state.mapTypeFilter;
+                    return sevMatch && typeMatch && Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lng)) && h.lat !== null && h.lng !== null;
+                });
+                filtered.forEach(h => {
+                    const color = h.severity === 'High' ? '#ef4444' : h.severity === 'Medium' ? '#f59e0b' : h.severity === 'Low' ? '#38bdf8' : '#a3e635';
+                    const icon = L.divIcon({className:'',html:`<div style="width:24px;height:24px;border-radius:50%;background:${color};border:2px solid white;color:#07111f;font-weight:900;text-align:center;line-height:20px;box-shadow:0 2px 8px #0009">!</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+                    L.marker([Number(h.lat), Number(h.lng)], {icon}).bindPopup(`<b>${this.escapeHTML(h.title || h.type)}</b><br>${this.escapeHTML(h.severity || 'Unverified')}<br>${this.escapeHTML(h.location || '')}`).addTo(this.realHazardLayer);
+                });
+            },
+
             renderMap() {
                 const filtered = this.state.hazards.filter(h => {
                     const sevMatch = this.state.mapSeverityFilter === 'ALL' || h.severity === this.state.mapSeverityFilter;
@@ -1298,8 +1323,9 @@
                 });
 
                 const emptyEl = document.getElementById('map-empty-overlay');
-                const pinsLayer = document.getElementById('map-pins-layer');
+                const pinsLayer = { innerHTML: '' };
                 const detailCard = document.getElementById('map-detail-card');
+                if (document.getElementById('real-road-map')) { this.initRealMap(); this.updateRealMapHazards(); }
 
                 if (filtered.length === 0) {
                     emptyEl.classList.remove('hidden');
@@ -1505,6 +1531,7 @@
                     if (map) map.textContent = `User GPS: ${coord}`;
                     if (hud) hud.textContent = `Live GPS tracking (${lat.toFixed(6)}, ${lng.toFixed(6)}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
                     if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
+                    this.updateRealMapUserMarker();
                     this.renderMap();
                     this.renderHUD();
                 }, (err) => {
