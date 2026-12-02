@@ -119,7 +119,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.1</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.2</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -546,10 +546,14 @@
                 </div>
 
                 <!-- GPS Proximity Info Bar -->
-                <div class="p-3 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-2 text-[11px]">
+                <div class="p-3 rounded-2xl bg-surface-900 border border-surface-800 flex flex-col gap-2 text-[11px]">
                     <span id="hud-gps-status-text" class="text-slate-400">Enable GPS to sort hazards by real Haversine distance.</span>
-                    <button type="button" onclick="App.acquireDeviceGPS(true)" class="px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-lime-400 font-bold shrink-0">Update GPS</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-hud-live-gps" onclick="App.toggleLiveGPS()" class="px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-slate-300 font-bold">Start Live GPS</button>
+                        <button type="button" onclick="App.acquireDeviceGPS(true)" class="px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-lime-400 font-bold shrink-0">Update GPS</button>
+                    </div>
                 </div>
+
             </section>
 
             <!-- =====================================================================
@@ -1455,7 +1459,7 @@
             },
 
             toggleLiveGPS() {
-                const button = document.getElementById('btn-live-gps');
+                const buttons = [document.getElementById('btn-live-gps'), document.getElementById('btn-hud-live-gps')].filter(Boolean);
                 const hint = document.getElementById('gps-status-hint');
                 const latField = document.getElementById('report-lat-field');
                 const lngField = document.getElementById('report-lng-field');
@@ -1465,7 +1469,7 @@
                     if (this.state.gpsWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(this.state.gpsWatchId);
                     this.state.gpsWatchId = null;
                     this.state.gpsTrackingActive = false;
-                    if (button) { button.textContent = 'Start Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-bold active:scale-95 transition'; }
+                    buttons.forEach(button => { button.textContent = 'Start Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-bold active:scale-95 transition'; });
                     if (hint) { hint.textContent = 'Live GPS stopped. Last coordinates remain available.'; hint.className = 'text-[10px] text-slate-400'; }
                     this.showToast('Live GPS stopped.', 'amber');
                     return;
@@ -1477,7 +1481,7 @@
                     return;
                 }
                 this.state.gpsTrackingActive = true;
-                if (button) { button.textContent = 'Stop Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-bold active:scale-95 transition'; }
+                buttons.forEach(button => { button.textContent = 'Stop Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-bold active:scale-95 transition'; });
                 if (hint) { hint.textContent = 'Live GPS running. Keep this page open and Location enabled.'; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
                 if (errLoc) errLoc.classList.add('hidden');
                 this.state.gpsWatchId = navigator.geolocation.watchPosition((pos) => {
@@ -1489,7 +1493,9 @@
                     if (latField) latField.value = lat;
                     if (lngField) lngField.value = lng;
                     if (locField && !locField.value.trim()) locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-                    if (hint) { hint.textContent = `LIVE GPS • ${lat.toFixed(6)}, ${lng.toFixed(6)} • accuracy ±${accuracy}m • updated ${new Date(pos.timestamp).toLocaleTimeString()}`; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
+                    const liveStamp = new Date(pos.timestamp).toLocaleTimeString();
+                    const liveStatus = `LIVE GPS • ${lat.toFixed(6)}, ${lng.toFixed(6)} • accuracy ±${accuracy}m • updated ${liveStamp}`;
+                    if (hint) { hint.textContent = liveStatus; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
                     const coord = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
                     const home = document.getElementById('home-gps-chip');
                     const map = document.getElementById('map-gps-readout');
@@ -1497,7 +1503,7 @@
                     const profile = document.getElementById('profile-gps-status');
                     if (home) { home.textContent = `GPS: ${coord}`; home.className = 'text-[10px] font-mono text-lime-400'; }
                     if (map) map.textContent = `User GPS: ${coord}`;
-                    if (hud) hud.textContent = `Live GPS tracking (${coord}), accuracy ±${accuracy}m.`;
+                    if (hud) hud.textContent = `Live GPS tracking (${lat.toFixed(6)}, ${lng.toFixed(6)}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
                     if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
                     this.renderMap();
                     this.renderHUD();
