@@ -121,7 +121,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.3</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.4</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -1239,42 +1239,44 @@
             },
 
             locateOnMap(hazardId) {
-                const target = this.state.hazards.find(h => h.id === hazardId);
+                const target = this.state.hazards.find(h => String(h.id) === String(hazardId));
                 if (!target) {
-                    this.showToast('This saved hazard could not be found. Refresh the app and try again.', 'amber');
+                    this.showToast('Saved report not found in this browser. Refresh the app and try again.', 'amber');
                     return;
                 }
-                this.state.selectedMapHazardId = hazardId;
-                // Clear filters so the selected hazard is visible on the real map.
-                this.setMapSeverityFilter('ALL');
-                this.setMapTypeFilter('ALL');
+                const lat = Number(target.lat);
+                const lng = Number(target.lng);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                    this.showToast('This report has no valid GPS coordinates.', 'amber');
+                    return;
+                }
+                this.state.selectedMapHazardId = target.id;
+                this.state.mapSeverityFilter = 'ALL';
+                this.state.mapTypeFilter = 'ALL';
                 this.navigate('map');
 
-                // Wait for the map container/layers to become visible, then zoom to
-                // the selected hazard and open its own popup (not the phone GPS).
-                setTimeout(() => {
+                // Wait until the Map screen is visible, then refresh and focus its marker.
+                window.setTimeout(() => {
+                    const mapEl = document.getElementById('real-road-map');
+                    if (!mapEl || !window.L) {
+                        this.showToast('Street map is not ready. Check internet and tap Locate again.', 'amber');
+                        return;
+                    }
                     if (!this.realMap) this.initRealMap();
                     if (!this.realMap || !this.realHazardLayer) {
-                        this.showToast('Map is still loading. Please tap Locate once more.', 'amber');
+                        this.showToast('Map could not initialize. Please open the Map tab and retry.', 'amber');
                         return;
                     }
-                    const lat = Number(target.lat);
-                    const lng = Number(target.lng);
-                    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-                        this.showToast('This report has no valid GPS coordinates.', 'amber');
-                        return;
-                    }
-                    this.realMap.invalidateSize();
-                    this.realMap.setView([lat, lng], 18, { animate: true });
-                    let found = false;
+                    this.realMap.invalidateSize(true);
+                    this.updateRealMapHazards();
+                    this.realMap.setView([lat, lng], 18, { animate: false });
+                    let selectedMarker = null;
                     this.realHazardLayer.eachLayer(marker => {
-                        if (marker.options && marker.options.hazardId === hazardId) {
-                            marker.openPopup();
-                            found = true;
-                        }
+                        if (marker.options && String(marker.options.hazardId) === String(target.id)) selectedMarker = marker;
                     });
-                    if (!found) this.showToast('Hazard location centered; marker is refreshing.', 'amber');
-                }, 450);
+                    if (selectedMarker) selectedMarker.openPopup();
+                    this.showToast('Showing selected hazard on the map.', 'lime');
+                }, 700);
             },
 
             openHazardInHUD(hazardId) {
