@@ -121,7 +121,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.4</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.5</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -796,6 +796,35 @@
             },
 
             /* -------------------- INITIALIZATION & STORAGE -------------------- */
+            distanceMeters(aLat, aLng, bLat, bLng) {
+                const R = 6371000, rad = v => v * Math.PI / 180;
+                const dLat = rad(bLat - aLat), dLng = rad(bLng - aLng);
+                const x = Math.sin(dLat/2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng/2) ** 2;
+                return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+            },
+
+            sameReportLocation(a, b) {
+                const hasCoords = Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lng)) && Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng)) && a.lat !== null && a.lng !== null && b.lat !== null && b.lng !== null;
+                if (hasCoords) return this.distanceMeters(Number(a.lat), Number(a.lng), Number(b.lat), Number(b.lng)) <= 25;
+                const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, ' ').trim();
+                return !!norm(a.location) && norm(a.location) === norm(b.location);
+            },
+
+            dedupeLocalReports(reports) {
+                const unique = [];
+                (Array.isArray(reports) ? reports : []).forEach(report => {
+                    const existing = unique.find(item => this.sameReportLocation(item, report));
+                    if (!existing) unique.push(report);
+                    else {
+                        // Keep one report; retain useful evidence without adding duplicate votes.
+                        existing.confirmations = Math.max(Number(existing.confirmations) || 0, Number(report.confirmations) || 0);
+                        if (!existing.photoUrl && report.photoUrl) existing.photoUrl = report.photoUrl;
+                        if ((!existing.description || existing.description.length < 5) && report.description) existing.description = report.description;
+                    }
+                });
+                return unique;
+            },
+
             init() {
                 // Generate or load local Driver ID
                 let drv = '';
@@ -836,7 +865,11 @@
                     this.showToast('Storage read warning: using default data.', 'amber');
                 }
 
+                // Remove legacy duplicate local reports on the same road spot (keep one canonical report).
+                userReports = this.dedupeLocalReports(userReports);
                 this.state.hazards = [...userReports, ...DEFAULT_SAMPLE_HAZARDS];
+                // Persist the cleaned list so duplicate copies do not return after refresh.
+                this.saveUserReportsToStorage();
                 if (this.state.hazards.length > 0) {
                     this.state.selectedMapHazardId = this.state.hazards[0].id;
                 }
@@ -1343,7 +1376,8 @@
                 });
                 filtered.forEach(h => {
                     const color = h.severity === 'High' ? '#ef4444' : h.severity === 'Medium' ? '#f59e0b' : h.severity === 'Low' ? '#38bdf8' : '#a3e635';
-                    const icon = L.divIcon({className:'',html:`<div style="width:24px;height:24px;border-radius:50%;background:${color};border:2px solid white;color:#07111f;font-weight:900;text-align:center;line-height:20px;box-shadow:0 2px 8px #0009">!</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+                    const markerGlyph = h.type === 'Pothole' ? '🕳️' : (h.type === 'Broken Road' ? '⚠' : (h.type === 'Waterlogging' ? '🌊' : '!'));
+                    const icon = L.divIcon({className:'',html:`<div style="width:30px;height:30px;border-radius:50%;background:${color};border:2px solid white;color:#07111f;font-size:17px;font-weight:900;text-align:center;line-height:26px;box-shadow:0 2px 8px #0009">${markerGlyph}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
                     L.marker([Number(h.lat), Number(h.lng)], {icon, hazardId: h.id}).bindPopup(`<b>${this.escapeHTML(h.title || h.type)}</b><br>${this.escapeHTML(h.severity || 'Unverified')}<br>${this.escapeHTML(h.location || '')}`).addTo(this.realHazardLayer);
                 });
             },
@@ -1705,6 +1739,16 @@
                 if (parsedLng !== null && (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)) {
                     errLoc.textContent = 'Longitude must be between -180 and 180.';
                     errLoc.classList.remove('hidden');
+                    return;
+                }
+
+                // One local report per road spot: show the existing report instead of creating another.
+                const candidateLocation = { lat: parsedLat, lng: parsedLng, location: locVal };
+                const existingAtLocation = this.state.hazards.find(h => !h.isSample && this.sameReportLocation(h, candidateLocation));
+                if (existingAtLocation) {
+                    errLoc.textContent = `Already reported here (${existingAtLocation.id}). Open Feed and confirm the existing report instead.`;
+                    errLoc.classList.remove('hidden');
+                    this.showToast('Already reported at this location. Please confirm the existing report.', 'amber');
                     return;
                 }
 
