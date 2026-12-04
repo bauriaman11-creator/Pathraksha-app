@@ -121,7 +121,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.5</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.7</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -346,7 +346,7 @@
                             <svg class="w-6 h-6 text-lime-400 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                             <span class="text-xs font-bold text-white">Take Photo or Upload Image</span>
                             <span class="text-[10px] text-slate-400 mt-0.5">Tap to open camera or gallery</span>
-                            <input id="report-photo-input" type="file" accept="image/*" onchange="App.handlePhotoUpload(event)" class="hidden">
+                            <input id="report-photo-input" type="file" accept="image/*" capture="environment" onchange="App.handlePhotoUpload(event)" class="hidden">
                         </label>
 
                         <div id="photo-loading-indicator" class="hidden text-[11px] font-mono text-lime-400 flex items-center gap-1.5">
@@ -804,8 +804,16 @@
             },
 
             sameReportLocation(a, b) {
-                const hasCoords = Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lng)) && Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng)) && a.lat !== null && a.lng !== null && b.lat !== null && b.lng !== null;
-                if (hasCoords) return this.distanceMeters(Number(a.lat), Number(a.lng), Number(b.lat), Number(b.lng)) <= 25;
+                const validCoords = item => item && item.lat !== null && item.lat !== undefined && item.lng !== null && item.lng !== undefined && item.lat !== '' && item.lng !== '' && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng));
+                const aHasCoords = validCoords(a);
+                const bHasCoords = validCoords(b);
+                // When both reports have GPS, compare physical distance only.
+                if (aHasCoords && bHasCoords) {
+                    return this.distanceMeters(Number(a.lat), Number(a.lng), Number(b.lat), Number(b.lng)) <= 25;
+                }
+                // Never let a stale/missing GPS value block a report that has fresh GPS.
+                if (aHasCoords !== bHasCoords) return false;
+                // Text matching is only a fallback when BOTH reports have no coordinates.
                 const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, ' ').trim();
                 return !!norm(a.location) && norm(a.location) === norm(b.location);
             },
@@ -1585,7 +1593,7 @@
                     this.state.gpsError = '';
                     if (latField) latField.value = lat;
                     if (lngField) lngField.value = lng;
-                    if (locField && !locField.value.trim()) locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    if (locField && (!locField.value.trim() || /^GPS Sector \(/i.test(locField.value.trim()))) locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
                     const liveStamp = new Date(pos.timestamp).toLocaleTimeString();
                     const liveStatus = `LIVE GPS • ${lat.toFixed(6)}, ${lng.toFixed(6)} • accuracy ±${accuracy}m • updated ${liveStamp}`;
                     if (hint) { hint.textContent = liveStatus; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
@@ -1652,7 +1660,7 @@
                         this.state.userGPS = { lat, lng, accuracy: Math.round(pos.coords.accuracy || 0) };
                         latField.value = lat;
                         lngField.value = lng;
-                        if (!locField.value.trim()) {
+                        if (!locField.value.trim() || /^GPS Sector \(/i.test(locField.value.trim())) {
                             locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
                         }
                         hint.textContent = `GPS locked (±${Math.round(pos.coords.accuracy || 0)}m accuracy).`;
