@@ -1805,7 +1805,19 @@
                 document.getElementById('report-success-view').classList.remove('hidden');
                 document.getElementById('success-report-id').textContent = `SAVED REPORT #${newId}`;
                 document.getElementById('success-report-summary').textContent = `${newHazard.type} (${newHazard.severity} Severity) at ${newHazard.location} is saved on this device only. Online sharing is not enabled yet.`;
-                this.showToast('Hazard report saved locally!', 'lime');
+                this.showToast('Hazard report saved locally. Cloud sync starting…', 'lime');
+                if (window.PathrakshaCloud) {
+                    window.PathrakshaCloud.publishHazard(newHazard).then((ok) => {
+                        if (ok) {
+                            document.getElementById('success-report-summary').textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} is saved on this device and shared with the PATHRAKSHA cloud network.`;
+                            this.showToast('Report shared with PATHRAKSHA network!', 'lime');
+                        } else {
+                            this.showToast('Saved on this phone; cloud sync failed. Check internet/Firebase.', 'amber');
+                        }
+                    });
+                } else {
+                    this.showToast('Saved on this phone; cloud is not connected yet.', 'amber');
+                }
             },
 
             viewLastSubmittedOnMap() {
@@ -2142,6 +2154,9 @@
             }
         };
 
+        // Expose the app to the Firebase module while keeping existing inline controls working.
+        window.App = App;
+
         // If Android Chrome restores an older page from its back-forward cache,
         // reload the current GitHub Pages document so the latest app version is used.
         window.addEventListener('pageshow', (event) => {
@@ -2152,6 +2167,97 @@
         window.addEventListener('DOMContentLoaded', () => {
             App.init();
         });
+    </script>
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+        import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: 'AIzaSyBSfJlnadrp4FmOw-I-tsV_o74a-x6B5dY',
+            authDomain: 'pathraksha-d35d4.firebaseapp.com',
+            projectId: 'pathraksha-d35d4',
+            storageBucket: 'pathraksha-d35d4.firebasestorage.app',
+            messagingSenderId: '32277708708',
+            appId: '1:32277708708:web:83ebad3a6d0a87376d8b31',
+            measurementId: 'G-34W9874KXE'
+        };
+
+        const cloud = { db: null, uid: null, ready: false, unsubscribe: null };
+        const status = (message) => {
+            const el = document.getElementById('success-report-summary');
+            if (el && message) el.dataset.cloudStatus = message;
+        };
+
+        async function startCloud() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                cloud.db = getFirestore(app);
+                await signInAnonymously(auth);
+                onAuthStateChanged(auth, (user) => {
+                    if (!user) return;
+                    cloud.uid = user.uid;
+                    cloud.ready = true;
+                    if (cloud.unsubscribe) cloud.unsubscribe();
+                    cloud.unsubscribe = onSnapshot(collection(cloud.db, 'hazards'), (snapshot) => {
+                        const incoming = [];
+                        snapshot.forEach((snap) => {
+                            const d = snap.data();
+                            if (!d || !d.id || d.lat == null || d.lng == null) return;
+                            incoming.push({
+                                id: d.id, type: d.type || 'Pothole', severity: d.severity || 'Medium',
+                                title: d.title || `${d.type || 'Road hazard'} Reported`,
+                                location: d.location || 'Unknown location', lat: Number(d.lat), lng: Number(d.lng),
+                                timestamp: d.timestamp || 'Cloud report', confirmations: Number(d.confirmations) || 1,
+                                isSample: false, mapX: Number(d.mapX) || 50, mapY: Number(d.mapY) || 50,
+                                description: d.description || '', photoUrl: ''
+                            });
+                        });
+                        const local = (window.App?.state?.hazards || []).filter(h => !h.isSample && !h.cloudSynced);
+                        const merged = [];
+                        [...incoming, ...local].forEach(h => {
+                            const idx = merged.findIndex(x => x.id === h.id || window.App.sameReportLocation(x, h));
+                            if (idx < 0) merged.push(h);
+                            else if (h.id === merged[idx].id) merged[idx] = { ...merged[idx], ...h };
+                        });
+                        const samples = (window.App?.state?.hazards || []).filter(h => h.isSample);
+                        if (window.App) {
+                            window.App.state.hazards = [...merged, ...samples];
+                            window.App.saveUserReportsToStorage();
+                            window.App.renderAll();
+                        }
+                    }, (error) => console.warn('PATHRAKSHA cloud listener:', error));
+                });
+            } catch (error) {
+                console.warn('PATHRAKSHA Firebase unavailable:', error);
+                status('Cloud connection unavailable');
+            }
+        }
+
+        async function publishHazard(hazard) {
+            if (!cloud.ready || !cloud.db || !cloud.uid) return false;
+            if (hazard.lat == null || hazard.lng == null) return false;
+            try {
+                const ref = doc(cloud.db, 'hazards', hazard.id);
+                await setDoc(ref, {
+                    id: hazard.id, type: hazard.type, severity: hazard.severity,
+                    title: hazard.title, location: hazard.location,
+                    lat: Number(hazard.lat), lng: Number(hazard.lng),
+                    confirmations: 1, createdAt: serverTimestamp(),
+                    timestamp: hazard.timestamp, description: hazard.description || '',
+                    mapX: Number(hazard.mapX) || 50, mapY: Number(hazard.mapY) || 50,
+                    reporterUid: cloud.uid
+                });
+                return true;
+            } catch (error) {
+                console.warn('PATHRAKSHA cloud report failed:', error);
+                return false;
+            }
+        }
+
+        window.PathrakshaCloud = { publishHazard };
+        startCloud();
     </script>
 </body>
 </html>
