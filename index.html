@@ -124,7 +124,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.0.8</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.0</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -565,6 +565,33 @@
                     <p class="text-[11px] text-slate-400">Local device preferences, permissions & system info</p>
                 </div>
 
+                <!-- Firebase Account / Driver Identity -->
+                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-white">PATHRAKSHA Account</h3>
+                            <p id="account-status" class="text-[10px] text-slate-400 mt-0.5">Connecting to Firebase...</p>
+                        </div>
+                        <span id="account-state-badge" class="px-2 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-[9px] font-mono font-bold text-amber-300">GUEST</span>
+                    </div>
+                    <div id="account-signed-in" class="hidden space-y-2">
+                        <p id="account-display-name" class="text-sm font-bold text-lime-300"></p>
+                        <p id="account-email" class="text-[11px] text-slate-400 break-all"></p>
+                        <button type="button" onclick="App.accountLogout()" class="w-full py-2 rounded-xl bg-surface-950 border border-surface-700 text-xs font-bold text-slate-200">Sign Out</button>
+                    </div>
+                    <div id="account-auth-form" class="space-y-2">
+                        <p class="text-[10px] text-slate-400">Register with your name, email and password. Then use the same email and password to log in on another phone.</p>
+                        <input id="account-name-input" type="text" autocomplete="name" maxlength="60" placeholder="Your full name (for new account)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                        <input id="account-email-input" type="email" autocomplete="email" placeholder="Email address" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                        <input id="account-password-input" type="password" autocomplete="current-password" minlength="6" placeholder="Password (at least 6 characters)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="App.accountRegister()" class="py-2.5 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold">Create Account</button>
+                            <button type="button" onclick="App.accountLogin()" class="py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-white text-xs font-bold">Log In</button>
+                        </div>
+                    </div>
+                    <p id="account-message" class="hidden text-[11px] leading-relaxed"></p>
+                </div>
+
                 <!-- Driver Identity Card -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
@@ -572,7 +599,7 @@
                             PR
                         </div>
                         <div class="min-w-0">
-                            <h3 class="text-sm font-extrabold text-white truncate">Road Guardian Driver</h3>
+                            <h3 class="driver-identity-name text-sm font-extrabold text-white truncate">Road Guardian Driver</h3>
                             <p id="profile-driver-id" class="text-[11px] font-mono text-lime-400 truncate">ID: DRV-00000</p>
                             <p id="profile-contribution-summary" class="text-[10px] text-slate-400 mt-0.5">0 reports saved • 0 confirmations</p>
                         </div>
@@ -789,6 +816,7 @@
                 hazards: [],
                 confirmedIds: [],
                 driverId: '',
+                account: { uid: null, displayName: '', email: '', isAnonymous: true, status: 'Connecting to Firebase...' },
                 settings: {
                     pushNotifications: true,
                     voiceAlerts: true
@@ -1719,7 +1747,7 @@
                 });
             },
 
-            submitHazardReport(event) {
+            async submitHazardReport(event) {
                 event.preventDefault();
                 const locVal = document.getElementById('report-location-field').value.trim();
                 const latRaw = document.getElementById('report-lat-field').value.trim();
@@ -1795,13 +1823,16 @@
                     location: locVal,
                     lat: parsedLat,
                     lng: parsedLng,
-                    timestamp: `Today, ${nowStr}`,
+                    timestamp: new Date().toLocaleString(),
                     confirmations: 1,
                     isSample: false,
                     mapX,
                     mapY,
                     description: descVal,
-                    photoUrl: this.state.form.photoDataUrl || ''
+                    photoUrl: this.state.form.photoDataUrl || '',
+                    reporterName: this.state.account?.displayName || 'Community driver',
+                    reporterUid: this.state.account?.uid || null,
+                    createdAtISO: new Date().toISOString()
                 };
 
                 this.state.hazards.unshift(newHazard);
@@ -1821,23 +1852,34 @@
                 this.saveConfirmationsToStorage();
                 this.renderAll();
 
-                // Show Success View
+                // Show a clear submitted state immediately; cloud status is updated after Firebase responds.
                 document.getElementById('hazard-report-form').classList.add('hidden');
                 document.getElementById('report-success-view').classList.remove('hidden');
-                document.getElementById('success-report-id').textContent = `SAVED REPORT #${newId}`;
-                document.getElementById('success-report-summary').textContent = `${newHazard.type} (${newHazard.severity} Severity) at ${newHazard.location} is saved on this device only. Online sharing is not enabled yet.`;
-                this.showToast('Hazard report saved locally. Cloud sync starting…', 'lime');
+                document.getElementById('success-report-id').textContent = `REPORT SUBMITTED • #${newId}`;
+                const summaryEl = document.getElementById('success-report-summary');
+                summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} is saved on this phone. Checking Firebase cloud sync...`;
+                this.showToast('Report submitted on this phone. Checking cloud sync...', 'lime');
+                if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+                    summaryEl.textContent += ' Cloud sharing needs valid GPS latitude and longitude. This report is currently local only.';
+                    this.showToast('Report saved locally. Add valid GPS coordinates for cloud sharing.', 'amber');
+                    return;
+                }
                 if (window.PathrakshaCloud) {
-                    window.PathrakshaCloud.publishHazard(newHazard).then((ok) => {
-                        if (ok) {
-                            document.getElementById('success-report-summary').textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} is saved on this device and shared with the PATHRAKSHA cloud network.`;
-                            this.showToast('Report shared with PATHRAKSHA network!', 'lime');
-                        } else {
-                            this.showToast('Saved on this phone; cloud sync failed. Check internet/Firebase.', 'amber');
-                        }
-                    });
+                    const result = await window.PathrakshaCloud.publishHazard(newHazard);
+                    if (result.ok) {
+                        newHazard.cloudSynced = true;
+                        this.state.hazards = this.state.hazards.map(h => h.id === newId ? { ...h, cloudSynced: true } : h);
+                        this.saveUserReportsToStorage();
+                        summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} was saved on this phone and shared with the PATHRAKSHA cloud network. Reported by ${newHazard.reporterName}.`;
+                        this.showToast('Report shared with PATHRAKSHA network!', 'lime');
+                        this.renderAll();
+                    } else {
+                        summaryEl.textContent = `Report submitted on this phone, but Firebase cloud sync failed: ${result.error}. The report is not yet shared with other devices.`;
+                        this.showToast(`Cloud sync failed: ${result.error}`, 'amber');
+                    }
                 } else {
-                    this.showToast('Saved on this phone; cloud is not connected yet.', 'amber');
+                    summaryEl.textContent += ' Firebase module did not load. Check internet and reload the app.';
+                    this.showToast('Firebase module did not load. Report is local only.', 'amber');
                 }
             },
 
@@ -2050,7 +2092,7 @@
                                     <span class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${sevClasses.pill}">${h.severity}</span>
                                     ${sourceBadge}
                                 </div>
-                                <span class="text-[10px] font-mono text-slate-400">${h.timestamp}</span>
+                                <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(h.timestamp || 'Date unavailable')}</span>
                             </div>
 
                             ${photoBlock}
@@ -2061,6 +2103,7 @@
                                 </div>
                                 <h3 class="text-sm font-extrabold text-white mt-0.5">${this.escapeHTML(h.title)}</h3>
                                 <p class="text-[11px] text-slate-400">${this.escapeHTML(h.location)}</p>
+                                <p class="text-[10px] text-lime-300 mt-1">Reported by: ${this.escapeHTML(h.reporterName || 'Community driver')}</p>
                                 <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${this.escapeHTML(h.description)}</p>
                             </div>
 
@@ -2078,6 +2121,49 @@
                         </article>
                     `;
                 }).join('');
+            },
+
+            /* -------------------- FIREBASE ACCOUNT ACTIONS -------------------- */
+            async accountRegister() {
+                const name = document.getElementById('account-name-input').value.trim();
+                const email = document.getElementById('account-email-input').value.trim();
+                const password = document.getElementById('account-password-input').value;
+                if (name.length < 2) return this.accountMessage('Please enter your name (at least 2 characters).', true);
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return this.accountMessage('Please enter a valid email address.', true);
+                if (password.length < 6) return this.accountMessage('Password must be at least 6 characters.', true);
+                this.accountMessage('Creating your account...', false);
+                const result = await window.PathrakshaCloud?.register(email, password, name);
+                if (!result?.ok) return this.accountMessage(result?.error || 'Account creation failed. Please try again.', true);
+                this.accountMessage('Account created successfully. Your name will appear on new reports.', false);
+                document.getElementById('account-password-input').value = '';
+                this.renderProfile();
+            },
+
+            async accountLogin() {
+                const email = document.getElementById('account-email-input').value.trim();
+                const password = document.getElementById('account-password-input').value;
+                if (!email || !password) return this.accountMessage('Enter your email and password.', true);
+                this.accountMessage('Logging in...', false);
+                const result = await window.PathrakshaCloud?.login(email, password);
+                if (!result?.ok) return this.accountMessage(result?.error || 'Login failed. Please check your details.', true);
+                this.accountMessage('Logged in successfully.', false);
+                document.getElementById('account-password-input').value = '';
+                this.renderProfile();
+            },
+
+            async accountLogout() {
+                const result = await window.PathrakshaCloud?.logout();
+                if (!result?.ok) return this.accountMessage(result?.error || 'Could not sign out.', true);
+                this.accountMessage('Signed out. You can still browse public hazard reports.', false);
+                this.renderProfile();
+            },
+
+            accountMessage(message, isError) {
+                const el = document.getElementById('account-message');
+                if (!el) return;
+                el.textContent = message;
+                el.classList.remove('hidden', 'text-red-400', 'text-lime-300');
+                el.classList.add(isError ? 'text-red-400' : 'text-lime-300');
             },
 
             /* -------------------- SCREEN 6: PROFILE & SETTINGS -------------------- */
@@ -2133,6 +2219,26 @@
 
             renderProfile() {
                 const userReportsCount = this.state.hazards.filter(h => !h.isSample).length;
+                const account = this.state.account || {};
+                const statusEl = document.getElementById('account-status');
+                const badgeEl = document.getElementById('account-state-badge');
+                const signedInEl = document.getElementById('account-signed-in');
+                const formEl = document.getElementById('account-auth-form');
+                if (statusEl) statusEl.textContent = account.status || (account.uid ? 'Connected to Firebase' : 'Guest mode');
+                if (badgeEl) {
+                    badgeEl.textContent = account.uid && !account.isAnonymous ? 'SIGNED IN' : 'GUEST';
+                    badgeEl.className = account.uid && !account.isAnonymous
+                        ? 'px-2 py-1 rounded-lg bg-lime-400/10 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-300'
+                        : 'px-2 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-[9px] font-mono font-bold text-amber-300';
+                }
+                if (signedInEl) signedInEl.classList.toggle('hidden', !(account.uid && !account.isAnonymous));
+                if (formEl) formEl.classList.toggle('hidden', !!(account.uid && !account.isAnonymous));
+                const nameEl = document.getElementById('account-display-name');
+                const emailEl = document.getElementById('account-email');
+                if (nameEl) nameEl.textContent = account.displayName || 'PATHRAKSHA Driver';
+                if (emailEl) emailEl.textContent = account.email || '';
+                const identityName = document.querySelector('#screen-profile .driver-identity-name');
+                if (identityName) identityName.textContent = account.displayName || 'Road Guardian Driver';
                 document.getElementById('profile-driver-id').textContent = `ID: ${this.state.driverId}`;
                 document.getElementById('profile-contribution-summary').textContent = `${userReportsCount} saved report(s) • ${this.state.confirmedIds.length} confirmation(s)`;
 
@@ -2183,8 +2289,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.0.8') {
-                    url.searchParams.set('build', '1.0.8');
+                if (url.searchParams.get('build') !== '1.1.0') {
+                    url.searchParams.set('build', '1.1.0');
                     window.location.replace(url.toString());
                 }
             }
@@ -2197,7 +2303,7 @@
     </script>
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-        import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getAuth, signInAnonymously, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
         import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
         const firebaseConfig = {
@@ -2210,80 +2316,199 @@
             measurementId: 'G-34W9874KXE'
         };
 
-        const cloud = { db: null, uid: null, ready: false, unsubscribe: null };
-        const status = (message) => {
-            const el = document.getElementById('success-report-summary');
-            if (el && message) el.dataset.cloudStatus = message;
+        const cloud = { app: null, auth: null, db: null, uid: null, user: null, ready: false, unsubscribe: null, readyPromise: null };
+        const friendlyError = (error) => {
+            const code = error?.code || '';
+            const map = {
+                'auth/email-already-in-use': 'This email already has an account. Please log in.',
+                'auth/invalid-email': 'The email address is invalid.',
+                'auth/weak-password': 'Choose a stronger password with at least 6 characters.',
+                'auth/invalid-credential': 'Email or password is incorrect.',
+                'auth/user-not-found': 'No account found with this email. Create an account first.',
+                'auth/wrong-password': 'Password is incorrect.',
+                'auth/too-many-requests': 'Too many attempts. Please wait and try again.',
+                'auth/network-request-failed': 'Network error. Check your internet connection.',
+                'permission-denied': 'Firestore permission denied. Check the published Firestore Rules.',
+                'unavailable': 'Firebase is temporarily unavailable. Try again shortly.'
+            };
+            return map[code] || `${code ? code + ': ' : ''}${error?.message || 'Unknown Firebase error'}`;
         };
+
+        function applyUser(user) {
+            cloud.user = user || null;
+            cloud.uid = user?.uid || null;
+            cloud.ready = !!user;
+            if (window.App) {
+                window.App.state.account = {
+                    uid: user?.uid || null,
+                    displayName: user?.displayName || '',
+                    email: user?.email || '',
+                    isAnonymous: user?.isAnonymous ?? true,
+                    status: user ? (user.isAnonymous ? 'Connected as guest. Create an account to show your name.' : 'Connected to Firebase') : 'Connecting to Firebase...'
+                };
+                window.App.renderProfile();
+            }
+            if (user && cloud.db) startHazardListener();
+        }
+
+        function startHazardListener() {
+            if (!cloud.db || !cloud.user) return;
+            if (cloud.unsubscribe) cloud.unsubscribe();
+            cloud.unsubscribe = onSnapshot(collection(cloud.db, 'hazards'), (snapshot) => {
+                const incoming = [];
+                snapshot.forEach((snap) => {
+                    const d = snap.data();
+                    if (!d || !d.id || d.lat == null || d.lng == null) return;
+                    let displayTime = d.timestamp || 'Cloud report';
+                    try {
+                        const date = d.createdAt?.toDate ? d.createdAt.toDate() : (d.createdAtISO ? new Date(d.createdAtISO) : null);
+                        if (date && !Number.isNaN(date.getTime())) displayTime = date.toLocaleString();
+                    } catch (_) {}
+                    incoming.push({
+                        id: d.id, type: d.type || 'Pothole', severity: d.severity || 'Medium',
+                        title: d.title || `${d.type || 'Road hazard'} Reported`,
+                        location: d.location || 'Unknown location', lat: Number(d.lat), lng: Number(d.lng),
+                        timestamp: displayTime, confirmations: Number(d.confirmations) || 1,
+                        isSample: false, cloudSynced: true, mapX: Number(d.mapX) || 50, mapY: Number(d.mapY) || 50,
+                        description: d.description || '', photoUrl: '', reporterName: d.reporterName || 'Community driver', reporterUid: d.reporterUid || null
+                    });
+                });
+                const local = (window.App?.state?.hazards || []).filter(h => !h.isSample && !h.cloudSynced);
+                const merged = [];
+                [...incoming, ...local].forEach(h => {
+                    const idx = merged.findIndex(x => x.id === h.id || window.App.sameReportLocation(x, h));
+                    if (idx < 0) merged.push(h);
+                    else if (h.id === merged[idx].id) merged[idx] = { ...merged[idx], ...h };
+                });
+                const samples = (window.App?.state?.hazards || []).filter(h => h.isSample);
+                if (window.App) {
+                    window.App.state.hazards = [...merged, ...samples];
+                    window.App.saveUserReportsToStorage();
+                    window.App.renderAll();
+                }
+            }, (error) => {
+                console.error('PATHRAKSHA cloud listener:', error);
+                if (window.App) window.App.state.account.status = `Firestore read error: ${friendlyError(error)}`;
+                window.App?.renderProfile();
+            });
+        }
 
         async function startCloud() {
             try {
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                cloud.db = getFirestore(app);
-                await signInAnonymously(auth);
-                onAuthStateChanged(auth, (user) => {
-                    if (!user) return;
-                    cloud.uid = user.uid;
-                    cloud.ready = true;
-                    if (cloud.unsubscribe) cloud.unsubscribe();
-                    cloud.unsubscribe = onSnapshot(collection(cloud.db, 'hazards'), (snapshot) => {
-                        const incoming = [];
-                        snapshot.forEach((snap) => {
-                            const d = snap.data();
-                            if (!d || !d.id || d.lat == null || d.lng == null) return;
-                            incoming.push({
-                                id: d.id, type: d.type || 'Pothole', severity: d.severity || 'Medium',
-                                title: d.title || `${d.type || 'Road hazard'} Reported`,
-                                location: d.location || 'Unknown location', lat: Number(d.lat), lng: Number(d.lng),
-                                timestamp: d.timestamp || 'Cloud report', confirmations: Number(d.confirmations) || 1,
-                                isSample: false, mapX: Number(d.mapX) || 50, mapY: Number(d.mapY) || 50,
-                                description: d.description || '', photoUrl: ''
-                            });
-                        });
-                        const local = (window.App?.state?.hazards || []).filter(h => !h.isSample && !h.cloudSynced);
-                        const merged = [];
-                        [...incoming, ...local].forEach(h => {
-                            const idx = merged.findIndex(x => x.id === h.id || window.App.sameReportLocation(x, h));
-                            if (idx < 0) merged.push(h);
-                            else if (h.id === merged[idx].id) merged[idx] = { ...merged[idx], ...h };
-                        });
-                        const samples = (window.App?.state?.hazards || []).filter(h => h.isSample);
-                        if (window.App) {
-                            window.App.state.hazards = [...merged, ...samples];
-                            window.App.saveUserReportsToStorage();
-                            window.App.renderAll();
-                        }
-                    }, (error) => console.warn('PATHRAKSHA cloud listener:', error));
+                cloud.app = initializeApp(firebaseConfig);
+                cloud.auth = getAuth(cloud.app);
+                cloud.db = getFirestore(cloud.app);
+                let resolveReady;
+                cloud.readyPromise = new Promise(resolve => { resolveReady = resolve; });
+                onAuthStateChanged(cloud.auth, (user) => {
+                    if (user) {
+                        applyUser(user);
+                        resolveReady(user);
+                    } else {
+                        applyUser(null);
+                    }
+                }, (error) => {
+                    console.error('PATHRAKSHA auth state error:', error);
+                    if (window.App) {
+                        window.App.state.account.status = `Authentication error: ${friendlyError(error)}`;
+                        window.App.renderProfile();
+                    }
+                    resolveReady(null);
                 });
+                if (!cloud.auth.currentUser) await signInAnonymously(cloud.auth);
+                if (!cloud.auth.currentUser) throw new Error('Firebase authentication did not return a user.');
+                applyUser(cloud.auth.currentUser);
+                resolveReady(cloud.auth.currentUser);
+                return true;
             } catch (error) {
-                console.warn('PATHRAKSHA Firebase unavailable:', error);
-                status('Cloud connection unavailable');
+                console.error('PATHRAKSHA Firebase startup failed:', error);
+                if (window.App) {
+                    window.App.state.account.status = `Firebase connection error: ${friendlyError(error)}`;
+                    window.App.renderProfile();
+                }
+                return false;
+            }
+        }
+
+        async function waitForAuth() {
+            if (cloud.ready && cloud.user) return cloud.user;
+            if (cloud.readyPromise) {
+                const user = await Promise.race([cloud.readyPromise, new Promise(resolve => setTimeout(() => resolve(null), 12000))]);
+                if (user) return user;
+            }
+            throw new Error('Firebase authentication is not ready. Reload the app and check internet/Firebase Authentication.');
+        }
+
+        async function register(email, password, displayName) {
+            try {
+                await waitForAuth();
+                const credential = await createUserWithEmailAndPassword(cloud.auth, email, password);
+                await updateProfile(credential.user, { displayName });
+                await setDoc(doc(cloud.db, 'users', credential.user.uid), {
+                    uid: credential.user.uid, displayName, email: credential.user.email,
+                    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+                }, { merge: true });
+                applyUser(cloud.auth.currentUser);
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA registration failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        async function login(email, password) {
+            try {
+                await signInWithEmailAndPassword(cloud.auth, email, password);
+                applyUser(cloud.auth.currentUser);
+                const user = cloud.auth.currentUser;
+                if (user?.displayName) {
+                    await setDoc(doc(cloud.db, 'users', user.uid), {
+                        uid: user.uid, displayName: user.displayName, email: user.email,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                }
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA login failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        async function logout() {
+            try {
+                await signOut(cloud.auth);
+                await signInAnonymously(cloud.auth);
+                applyUser(cloud.auth.currentUser);
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA sign-out failed:', error);
+                return { ok: false, error: friendlyError(error) };
             }
         }
 
         async function publishHazard(hazard) {
-            if (!cloud.ready || !cloud.db || !cloud.uid) return false;
-            if (hazard.lat == null || hazard.lng == null) return false;
             try {
+                const user = await waitForAuth();
+                if (!cloud.db || !user) throw new Error('Firebase is not connected.');
+                if (!Number.isFinite(Number(hazard.lat)) || !Number.isFinite(Number(hazard.lng))) throw new Error('Valid GPS latitude and longitude are required for cloud sharing.');
                 const ref = doc(cloud.db, 'hazards', hazard.id);
                 await setDoc(ref, {
                     id: hazard.id, type: hazard.type, severity: hazard.severity,
                     title: hazard.title, location: hazard.location,
                     lat: Number(hazard.lat), lng: Number(hazard.lng),
-                    confirmations: 1, createdAt: serverTimestamp(),
+                    confirmations: 1, createdAt: serverTimestamp(), createdAtISO: hazard.createdAtISO || new Date().toISOString(),
                     timestamp: hazard.timestamp, description: hazard.description || '',
                     mapX: Number(hazard.mapX) || 50, mapY: Number(hazard.mapY) || 50,
-                    reporterUid: cloud.uid
+                    reporterUid: user.uid, reporterName: user.displayName || hazard.reporterName || 'Community driver'
                 });
-                return true;
+                return { ok: true };
             } catch (error) {
-                console.warn('PATHRAKSHA cloud report failed:', error);
-                return false;
+                console.error('PATHRAKSHA cloud report failed:', error);
+                return { ok: false, error: friendlyError(error) };
             }
         }
 
-        window.PathrakshaCloud = { publishHazard };
+        window.PathrakshaCloud = { register, login, logout, publishHazard };
         startCloud();
     </script>
 </body>
