@@ -124,7 +124,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.1</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -561,117 +561,73 @@
                  ===================================================================== -->
             <section id="screen-profile" class="hidden space-y-4">
                 <div>
-                    <h2 class="text-base font-extrabold text-white">Driver Profile & Settings</h2>
-                    <p class="text-[11px] text-slate-400">Local device preferences, permissions & system info</p>
+                    <h2 class="text-base font-extrabold text-white">My Profile</h2>
+                    <p class="text-[11px] text-slate-400">Your PATHRAKSHA account and app preferences</p>
                 </div>
 
-                <!-- Firebase Account / Driver Identity -->
-                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-sm font-extrabold text-white">PATHRAKSHA Account</h3>
-                            <p id="account-status" class="text-[10px] text-slate-400 mt-0.5">Connecting to Firebase...</p>
+                <!-- Main account identity card -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-surface-900 to-surface-950 border border-lime-400/30 space-y-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 rounded-2xl bg-lime-400/15 border border-lime-400/40 flex items-center justify-center text-lime-300 font-black text-lg shrink-0">PR</div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-lime-400">PATHRAKSHA DRIVER</p>
+                            <h3 id="account-display-name" class="text-base font-extrabold text-white truncate">PATHRAKSHA Driver</h3>
+                            <p id="account-email" class="text-[11px] text-slate-300 break-all">Not signed in</p>
                         </div>
                         <span id="account-state-badge" class="px-2 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-[9px] font-mono font-bold text-amber-300">GUEST</span>
                     </div>
-                    <div id="account-signed-in" class="hidden space-y-2">
-                        <p id="account-display-name" class="text-sm font-bold text-lime-300"></p>
-                        <p id="account-email" class="text-[11px] text-slate-400 break-all"></p>
-                        <button type="button" onclick="App.accountLogout()" class="w-full py-2 rounded-xl bg-surface-950 border border-surface-700 text-xs font-bold text-slate-200">Sign Out</button>
+                    <div class="border-t border-surface-700/70 pt-2 flex items-center justify-between gap-2">
+                        <p id="account-status" class="text-[10px] text-slate-400">Connecting to Firebase...</p>
+                        <p id="profile-driver-id" class="text-[10px] font-mono text-lime-400 shrink-0">ID: DRV-00000</p>
                     </div>
-                    <div id="account-auth-form" class="space-y-2">
-                        <p class="text-[10px] text-slate-400">Register with your name, email and password. Then use the same email and password to log in on another phone.</p>
-                        <input id="account-name-input" type="text" autocomplete="name" maxlength="60" placeholder="Your full name (for new account)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
-                        <input id="account-email-input" type="email" autocomplete="email" placeholder="Email address" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
-                        <input id="account-password-input" type="password" autocomplete="current-password" minlength="6" placeholder="Password (at least 6 characters)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" onclick="App.accountRegister()" class="py-2.5 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold">Create Account</button>
-                            <button type="button" onclick="App.accountLogin()" class="py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-white text-xs font-bold">Log In</button>
-                        </div>
+                    <p id="profile-contribution-summary" class="text-[10px] text-slate-400">0 reports saved • 0 confirmations</p>
+                </div>
+
+                <!-- Account form appears only when signed out / guest -->
+                <div id="account-auth-form" class="hidden p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
+                    <h3 class="text-xs font-extrabold text-white">Sign in to PATHRAKSHA</h3>
+                    <p class="text-[10px] text-slate-400">Create an account with your name, email and password, or log in to an existing account.</p>
+                    <input id="account-name-input" type="text" autocomplete="name" maxlength="60" placeholder="Your full name (for new account)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                    <input id="account-email-input" type="email" autocomplete="email" placeholder="Email address" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                    <input id="account-password-input" type="password" autocomplete="current-password" minlength="6" placeholder="Password (at least 6 characters)" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-lime-400">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="App.accountRegister()" class="py-2.5 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold">Create Account</button>
+                        <button type="button" onclick="App.accountLogin()" class="py-2.5 rounded-xl bg-surface-950 border border-surface-700 text-white text-xs font-bold">Log In</button>
                     </div>
                     <p id="account-message" class="hidden text-[11px] leading-relaxed"></p>
                 </div>
 
-                <!-- Driver Identity Card -->
-                <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-12 h-12 rounded-2xl bg-lime-400/15 border border-lime-400/40 flex items-center justify-center text-lime-400 font-black text-base shrink-0">
-                            PR
-                        </div>
-                        <div class="min-w-0">
-                            <h3 class="driver-identity-name text-sm font-extrabold text-white truncate">Road Guardian Driver</h3>
-                            <p id="profile-driver-id" class="text-[11px] font-mono text-lime-400 truncate">ID: DRV-00000</p>
-                            <p id="profile-contribution-summary" class="text-[10px] text-slate-400 mt-0.5">0 reports saved • 0 confirmations</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- App Preferences & Permissions -->
+                <!-- App settings -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-3.5">
-                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Safety Preferences</h4>
-
-                    <!-- Toggle 1: Push Hazard Alerts -->
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">App Settings</h4>
                     <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <p class="text-xs font-bold text-white">Push Hazard Alerts</p>
-                            <p class="text-[10px] text-slate-400">Notify when new road hazards are logged</p>
-                        </div>
-                        <button type="button" id="toggle-pushNotifications" onclick="App.toggleSetting('pushNotifications')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0">
-                            <span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span>
-                        </button>
+                        <div><p class="text-xs font-bold text-white">Push Hazard Alerts</p><p class="text-[10px] text-slate-400">Notify when new road hazards are logged</p></div>
+                        <button type="button" id="toggle-pushNotifications" onclick="App.toggleSetting('pushNotifications')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0"><span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span></button>
                     </div>
-
-                    <!-- Toggle 2: Auto Voice Warnings -->
                     <div class="flex items-center justify-between gap-3 border-t border-surface-800/70 pt-3">
-                        <div>
-                            <p class="text-xs font-bold text-white">Auto Voice Warnings</p>
-                            <p class="text-[10px] text-slate-400">Enable spoken alerts in Live Warning HUD</p>
-                        </div>
-                        <button type="button" id="toggle-voiceAlerts" onclick="App.toggleSetting('voiceAlerts')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0">
-                            <span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span>
-                        </button>
+                        <div><p class="text-xs font-bold text-white">Auto Voice Warnings</p><p class="text-[10px] text-slate-400">Enable spoken alerts in Live Warning HUD</p></div>
+                        <button type="button" id="toggle-voiceAlerts" onclick="App.toggleSetting('voiceAlerts')" aria-pressed="true" class="w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0"><span class="w-5 h-5 rounded-full bg-navy-950 shadow"></span></button>
                     </div>
-
-                    <!-- Location Permission Status -->
                     <div class="flex items-center justify-between gap-3 border-t border-surface-800/70 pt-3">
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold text-white">GPS Location Permission</p>
-                            <p id="profile-gps-status" class="text-[10px] text-slate-400 truncate">Not checked yet</p>
-                        </div>
-                        <button type="button" onclick="App.verifyLocationPermission()" class="px-3 py-1.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-lime-400 shrink-0 active:scale-95 transition">
-                            Check GPS
-                        </button>
+                        <div class="min-w-0"><p class="text-xs font-bold text-white">GPS Location Permission</p><p id="profile-gps-status" class="text-[10px] text-slate-400 truncate">Not checked yet</p></div>
+                        <button type="button" onclick="App.verifyLocationPermission()" class="px-3 py-1.5 rounded-xl bg-surface-950 border border-surface-800 text-[11px] font-bold text-lime-400 shrink-0">Check GPS</button>
                     </div>
-
-                    <!-- Two-Step Reset Local Data -->
                     <div class="flex items-center justify-between gap-2 border-t border-surface-800/70 pt-3">
-                        <div>
-                            <p class="text-xs font-bold text-white">Reset Local Data</p>
-                            <p id="reset-data-hint" class="text-[10px] text-slate-400">Clear saved reports, confirmations & settings</p>
-                        </div>
-                        <div id="reset-default-actions" class="shrink-0">
-                            <button type="button" onclick="App.requestResetData()" class="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/40 text-[11px] font-bold text-red-400 active:scale-95 transition">Reset Data</button>
-                        </div>
-                        <div id="reset-confirm-actions" class="hidden flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick="App.confirmResetData()" class="px-2.5 py-1.5 rounded-xl bg-red-500 text-white text-[10px] font-extrabold active:scale-95 transition">Confirm Reset</button>
-                            <button type="button" onclick="App.cancelResetData()" class="px-2.5 py-1.5 rounded-xl bg-surface-950 border border-surface-800 text-[10px] font-bold text-slate-300 active:scale-95 transition">Cancel</button>
-                        </div>
+                        <div><p class="text-xs font-bold text-white">Reset Local Data</p><p id="reset-data-hint" class="text-[10px] text-slate-400">Clear saved reports, confirmations & settings</p></div>
+                        <div id="reset-default-actions" class="shrink-0"><button type="button" onclick="App.requestResetData()" class="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/40 text-[11px] font-bold text-red-400">Reset Data</button></div>
+                        <div id="reset-confirm-actions" class="hidden flex items-center gap-1.5 shrink-0"><button type="button" onclick="App.confirmResetData()" class="px-2.5 py-1.5 rounded-xl bg-red-500 text-white text-[10px] font-extrabold">Confirm Reset</button><button type="button" onclick="App.cancelResetData()" class="px-2.5 py-1.5 rounded-xl bg-surface-950 border border-surface-800 text-[10px] font-bold text-slate-300">Cancel</button></div>
                     </div>
                 </div>
 
-                <!-- About PATHRAKSHA Card -->
+                <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4>
-                        <span class="text-[10px] font-mono text-slate-400">PWA v1.0 Local</span>
-                    </div>
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        <strong>PATHRAKSHA — Smart Road Hazard Network</strong> ("One Car Detects. Every Car Gets Protected.") empowers drivers to log potholes, broken roads, waterlogging, and debris early so approaching vehicles receive timely visual and voice alerts.
-                    </p>
-                    <p class="text-[10px] text-slate-400 leading-relaxed">
-                        Architecture Ready: Modular local storage layer prepared for Phase 2 Firebase Firestore cloud sync, live map tiles, TensorFlow.js dashcam vision, and ESP32 Web Bluetooth IMU sensors.
-                    </p>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.1</span></div>
+                    <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
+                    <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
+
+                <!-- Sign out is deliberately the last profile action -->
+                <button id="account-logout-button" type="button" onclick="App.accountLogout()" class="hidden w-full py-3 rounded-xl bg-red-500/10 border border-red-500/40 text-sm font-extrabold text-red-300">Log Out</button>
             </section>
 
         </main>
@@ -713,7 +669,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.0 — REAL STREET MAP + LIVE PHONE GPS
+           PATHRAKSHA v1.1.1 — REAL STREET MAP + LIVE PHONE GPS
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -2224,6 +2180,7 @@
                 const badgeEl = document.getElementById('account-state-badge');
                 const signedInEl = document.getElementById('account-signed-in');
                 const formEl = document.getElementById('account-auth-form');
+                const logoutEl = document.getElementById('account-logout-button');
                 if (statusEl) statusEl.textContent = account.status || (account.uid ? 'Connected to Firebase' : 'Guest mode');
                 if (badgeEl) {
                     badgeEl.textContent = account.uid && !account.isAnonymous ? 'SIGNED IN' : 'GUEST';
@@ -2233,6 +2190,7 @@
                 }
                 if (signedInEl) signedInEl.classList.toggle('hidden', !(account.uid && !account.isAnonymous));
                 if (formEl) formEl.classList.toggle('hidden', !!(account.uid && !account.isAnonymous));
+                if (logoutEl) logoutEl.classList.toggle('hidden', !(account.uid && !account.isAnonymous));
                 const nameEl = document.getElementById('account-display-name');
                 const emailEl = document.getElementById('account-email');
                 if (nameEl) nameEl.textContent = account.displayName || 'PATHRAKSHA Driver';
@@ -2289,8 +2247,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.1.0') {
-                    url.searchParams.set('build', '1.1.0');
+                if (url.searchParams.get('build') !== '1.1.1') {
+                    url.searchParams.set('build', '1.1.1');
                     window.location.replace(url.toString());
                 }
             }
