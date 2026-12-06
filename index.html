@@ -156,7 +156,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.3</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.4</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -653,7 +653,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.3</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.4</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -701,7 +701,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.3 — REPORT SUCCESS FIX + REAL STREET MAP
+           PATHRAKSHA v1.1.4 — REPORT SUCCESS FIX + REAL STREET MAP
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -1838,10 +1838,13 @@
                     return;
                 }
                 this.saveConfirmationsToStorage();
-                this.renderAll();
 
-                // Keep the user on the Report screen and force the confirmation state visibly.
-                this.navigate('report', false);
+                // Show confirmation immediately. Do not call renderAll()/navigate() first:
+                // either can invoke unrelated screen renderers and interrupt this submit flow.
+                this.state.activeScreen = 'report';
+                document.querySelectorAll('[id^="screen-"]').forEach(el => {
+                    el.classList.toggle('hidden', el.id !== 'screen-report');
+                });
                 const reportFormEl = document.getElementById('hazard-report-form');
                 const successViewEl = document.getElementById('report-success-view');
                 reportFormEl.classList.add('hidden');
@@ -1865,7 +1868,6 @@
                         this.saveUserReportsToStorage();
                         summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} was saved on this phone and shared with the PATHRAKSHA cloud network. Reported by ${newHazard.reporterName}.`;
                         this.showToast('Report shared with PATHRAKSHA network!', 'lime');
-                        this.renderAll();
                     } else {
                         summaryEl.textContent = `Report submitted on this phone, but Firebase cloud sync failed: ${result.error}. The report is not yet shared with other devices.`;
                         this.showToast(`Cloud sync failed: ${result.error}`, 'amber');
