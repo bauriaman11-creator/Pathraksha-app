@@ -1840,9 +1840,14 @@
                 this.saveConfirmationsToStorage();
                 this.renderAll();
 
-                // Show a clear submitted state immediately; cloud status is updated after Firebase responds.
-                document.getElementById('hazard-report-form').classList.add('hidden');
-                document.getElementById('report-success-view').classList.remove('hidden');
+                // Keep the user on the Report screen and force the confirmation state visibly.
+                this.navigate('report', false);
+                const reportFormEl = document.getElementById('hazard-report-form');
+                const successViewEl = document.getElementById('report-success-view');
+                reportFormEl.classList.add('hidden');
+                reportFormEl.style.display = 'none';
+                successViewEl.classList.remove('hidden');
+                successViewEl.style.display = 'block';
                 document.getElementById('success-report-id').textContent = `REPORT SUBMITTED • #${newId}`;
                 const summaryEl = document.getElementById('success-report-summary');
                 summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} is saved on this phone. Checking Firebase cloud sync...`;
@@ -1887,7 +1892,9 @@
                 document.getElementById('err-location').classList.add('hidden');
                 document.getElementById('err-desc').classList.add('hidden');
                 document.getElementById('report-success-view').classList.add('hidden');
+                document.getElementById('report-success-view').style.display = 'none';
                 document.getElementById('hazard-report-form').classList.remove('hidden');
+                document.getElementById('hazard-report-form').style.display = '';
             },
 
             /* -------------------- SCREEN 4: LIVE WARNING HUD -------------------- */
