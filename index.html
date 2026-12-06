@@ -96,8 +96,40 @@
     </style>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <style>#real-road-map{height:100%;width:100%;background:#0b1220}.leaflet-container{font-family:inherit}.leaflet-control-attribution{font-size:9px!important}</style>
+
+    <style>
+      #pathraksha-auth-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(circle at 50% 0%,rgba(132,204,22,.12),transparent 42%),#04070D;color:#F8FAFC;font-family:Inter,system-ui,sans-serif}
+      #pathraksha-auth-gate.hidden{display:none}
+      .pr-auth-card{width:100%;max-width:410px;border:1px solid rgba(148,163,184,.2);border-radius:26px;background:linear-gradient(160deg,#111827,#080C16);padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+      .pr-auth-input{width:100%;box-sizing:border-box;background:#080C16;border:1px solid #334155;border-radius:12px;padding:13px 14px;color:#F8FAFC;outline:none;margin-top:7px}
+      .pr-auth-input:focus{border-color:#A3E635;box-shadow:0 0 0 3px rgba(163,230,53,.12)}
+      .pr-auth-label{display:block;margin-top:15px;color:#CBD5E1;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+      .pr-auth-primary{width:100%;border:0;border-radius:13px;background:#A3E635;color:#101807;font-weight:900;padding:14px;margin-top:20px}
+      .pr-auth-switch{border:1px solid #334155;border-radius:12px;padding:10px 14px;color:#CBD5E1;font-size:13px;font-weight:700}
+    </style>
+
 </head>
 <body class="flex items-center justify-center bg-[#04070D] font-sans antialiased">
+    <section id="pathraksha-auth-gate" aria-label="PATHRAKSHA account login">
+      <div class="pr-auth-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px">
+          <div style="width:42px;height:42px;border-radius:14px;background:#A3E635;color:#101807;display:grid;place-items:center;font-size:22px;font-weight:900">P</div>
+          <div><div style="font-size:20px;font-weight:900;letter-spacing:.04em">PATHRAKSHA</div><div style="font-size:10px;color:#A3E635;letter-spacing:.16em;font-weight:800">SMART ROAD HAZARD NETWORK</div></div>
+        </div>
+        <h1 id="pr-auth-title" style="font-size:25px;line-height:1.2;font-weight:900;margin:0 0 8px">Welcome back</h1>
+        <p id="pr-auth-subtitle" style="font-size:13px;line-height:1.6;color:#94A3B8;margin:0 0 18px">Log in to protect your journey and report road hazards.</p>
+        <form id="pr-auth-form">
+          <div id="pr-auth-name-wrap" class="hidden"><label class="pr-auth-label" for="pr-auth-name">Your name</label><input id="pr-auth-name" class="pr-auth-input" type="text" autocomplete="name" maxlength="60" placeholder="Enter your name"></div>
+          <label class="pr-auth-label" for="pr-auth-email">Email address</label><input id="pr-auth-email" class="pr-auth-input" type="email" autocomplete="email" required placeholder="you@example.com">
+          <label class="pr-auth-label" for="pr-auth-password">Password</label><input id="pr-auth-password" class="pr-auth-input" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters">
+          <p id="pr-auth-message" role="status" style="font-size:12px;line-height:1.5;margin:12px 0 0;color:#FCA5A5;min-height:18px"></p>
+          <button id="pr-auth-submit" class="pr-auth-primary" type="submit">Log In</button>
+        </form>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:18px"><div style="height:1px;background:#334155;flex:1"></div><span style="font-size:11px;color:#64748B">OR</span><div style="height:1px;background:#334155;flex:1"></div></div>
+        <button id="pr-auth-switch" type="button" class="pr-auth-switch" style="width:100%;margin-top:14px">Create a new account</button>
+        <p style="font-size:10px;color:#64748B;text-align:center;line-height:1.5;margin:18px 0 0">Your account helps identify your hazard reports. Keep your password private.</p>
+      </div>
+    </section>
 
     <!-- CENTERED MOBILE APP SHELL (Android Viewport max-w-430px, 100dvh flex column) -->
     <div id="app-shell" class="relative w-full max-w-[430px] h-[100dvh] bg-navy-950 border-x border-surface-800/80 flex flex-col overflow-hidden shadow-2xl">
@@ -124,7 +156,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.1</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.2</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -621,7 +653,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.1</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.2</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -669,7 +701,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.1 — REAL STREET MAP + LIVE PHONE GPS
+           PATHRAKSHA v1.1.2 — REAL STREET MAP + LIVE PHONE GPS
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -2247,8 +2279,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.1.1') {
-                    url.searchParams.set('build', '1.1.1');
+                if (url.searchParams.get('build') !== '1.1.2') {
+                    url.searchParams.set('build', '1.1.2');
                     window.location.replace(url.toString());
                 }
             }
@@ -2261,7 +2293,7 @@
     </script>
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-        import { getAuth, signInAnonymously, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
         import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
         const firebaseConfig = {
@@ -2292,10 +2324,68 @@
             return map[code] || `${code ? code + ': ' : ''}${error?.message || 'Unknown Firebase error'}`;
         };
 
+        let authGateMode = 'login';
+        function setAuthGate(user) {
+            const gate = document.getElementById('pathraksha-auth-gate');
+            if (!gate) return;
+            const authenticated = !!user && !user.isAnonymous;
+            gate.classList.toggle('hidden', authenticated);
+            if (!authenticated) {
+                const title = document.getElementById('pr-auth-title');
+                const subtitle = document.getElementById('pr-auth-subtitle');
+                const nameWrap = document.getElementById('pr-auth-name-wrap');
+                const password = document.getElementById('pr-auth-password');
+                const submit = document.getElementById('pr-auth-submit');
+                const toggle = document.getElementById('pr-auth-switch');
+                const creating = authGateMode === 'register';
+                title.textContent = creating ? 'Create your account' : 'Welcome back';
+                subtitle.textContent = creating ? 'Join PATHRAKSHA and help make roads safer for everyone.' : 'Log in to protect your journey and report road hazards.';
+                nameWrap.classList.toggle('hidden', !creating);
+                password.autocomplete = creating ? 'new-password' : 'current-password';
+                submit.textContent = creating ? 'Create Account' : 'Log In';
+                toggle.textContent = creating ? 'Already have an account? Log in' : 'Create a new account';
+            }
+        }
+        function setAuthMessage(message, isError=true) {
+            const el = document.getElementById('pr-auth-message');
+            if (!el) return;
+            el.textContent = message || '';
+            el.style.color = isError ? '#FCA5A5' : '#A3E635';
+        }
+        function wireAuthGate() {
+            const form = document.getElementById('pr-auth-form');
+            const toggle = document.getElementById('pr-auth-switch');
+            if (!form || form.dataset.wired) return;
+            form.dataset.wired = '1';
+            toggle.addEventListener('click', () => {
+                authGateMode = authGateMode === 'login' ? 'register' : 'login';
+                setAuthMessage('');
+                setAuthGate(null);
+            });
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const email = document.getElementById('pr-auth-email').value.trim();
+                const password = document.getElementById('pr-auth-password').value;
+                const name = document.getElementById('pr-auth-name').value.trim();
+                if (authGateMode === 'register' && !name) return setAuthMessage('Please enter your name.');
+                if (!email || !password) return setAuthMessage('Enter your email address and password.');
+                const submit = document.getElementById('pr-auth-submit');
+                submit.disabled = true; submit.textContent = authGateMode === 'register' ? 'Creating account…' : 'Logging in…';
+                setAuthMessage('Please wait…', false);
+                const result = authGateMode === 'register' ? await register(email, password, name) : await login(email, password);
+                submit.disabled = false;
+                if (!result?.ok) { setAuthMessage(result?.error || 'Could not complete your request. Please try again.'); setAuthGate(null); return; }
+                document.getElementById('pr-auth-password').value = '';
+                setAuthMessage('Success. Opening PATHRAKSHA…', false);
+                if (authGateMode === 'register') authGateMode = 'login';
+            });
+        }
+
         function applyUser(user) {
             cloud.user = user || null;
             cloud.uid = user?.uid || null;
-            cloud.ready = !!user;
+            cloud.ready = !!user && !user.isAnonymous;
+            setAuthGate(user);
             if (window.App) {
                 window.App.state.account = {
                     uid: user?.uid || null,
@@ -2306,7 +2396,8 @@
                 };
                 window.App.renderProfile();
             }
-            if (user && cloud.db) startHazardListener();
+            if (user && !user.isAnonymous && cloud.db) startHazardListener();
+            else if (cloud.unsubscribe) { cloud.unsubscribe(); cloud.unsubscribe = null; }
         }
 
         function startHazardListener() {
@@ -2358,7 +2449,13 @@
                 cloud.db = getFirestore(cloud.app);
                 let resolveReady;
                 cloud.readyPromise = new Promise(resolve => { resolveReady = resolve; });
-                onAuthStateChanged(cloud.auth, (user) => {
+                wireAuthGate();
+                onAuthStateChanged(cloud.auth, async (user) => {
+                    if (user?.isAnonymous) {
+                        applyUser(null);
+                        try { await signOut(cloud.auth); } catch (e) { console.error('Could not clear guest session:', e); }
+                        return;
+                    }
                     if (user) {
                         applyUser(user);
                         resolveReady(user);
@@ -2373,10 +2470,12 @@
                     }
                     resolveReady(null);
                 });
-                if (!cloud.auth.currentUser) await signInAnonymously(cloud.auth);
-                if (!cloud.auth.currentUser) throw new Error('Firebase authentication did not return a user.');
-                applyUser(cloud.auth.currentUser);
-                resolveReady(cloud.auth.currentUser);
+                if (cloud.auth.currentUser && !cloud.auth.currentUser.isAnonymous) {
+                    applyUser(cloud.auth.currentUser);
+                    resolveReady(cloud.auth.currentUser);
+                } else if (cloud.auth.currentUser?.isAnonymous) {
+                    await signOut(cloud.auth);
+                }
                 return true;
             } catch (error) {
                 console.error('PATHRAKSHA Firebase startup failed:', error);
@@ -2399,7 +2498,7 @@
 
         async function register(email, password, displayName) {
             try {
-                await waitForAuth();
+                if (!cloud.auth) throw new Error('Firebase is still connecting. Please wait and try again.');
                 const credential = await createUserWithEmailAndPassword(cloud.auth, email, password);
                 await updateProfile(credential.user, { displayName });
                 await setDoc(doc(cloud.db, 'users', credential.user.uid), {
@@ -2435,8 +2534,7 @@
         async function logout() {
             try {
                 await signOut(cloud.auth);
-                await signInAnonymously(cloud.auth);
-                applyUser(cloud.auth.currentUser);
+                applyUser(null);
                 return { ok: true };
             } catch (error) {
                 console.error('PATHRAKSHA sign-out failed:', error);
