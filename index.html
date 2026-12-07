@@ -131,6 +131,38 @@
       </div>
     </section>
 
+    <!-- Auth safety net: prevent form refresh even if the Firebase module fails to load. -->
+    <script>
+      (() => {
+        const form = document.getElementById('pr-auth-form');
+        const toggle = document.getElementById('pr-auth-switch');
+        if (!form || !toggle) return;
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (!window.PathrakshaAuthReady) {
+            const message = document.getElementById('pr-auth-message');
+            if (message) {
+              message.textContent = 'Secure sign-in could not connect. Check your internet connection, then reload PATHRAKSHA.';
+              message.style.color = '#FCA5A5';
+            }
+          }
+        });
+        toggle.addEventListener('click', () => {
+          if (window.PathrakshaAuthReady) return;
+          const creating = form.dataset.authMode !== 'register';
+          form.dataset.authMode = creating ? 'register' : 'login';
+          document.getElementById('pr-auth-title').textContent = creating ? 'Create your account' : 'Welcome back';
+          document.getElementById('pr-auth-subtitle').textContent = creating ? 'Join PATHRAKSHA and help make roads safer for everyone.' : 'Log in to protect your journey and report road hazards.';
+          document.getElementById('pr-auth-name-wrap').classList.toggle('hidden', !creating);
+          document.getElementById('pr-auth-password').autocomplete = creating ? 'new-password' : 'current-password';
+          document.getElementById('pr-auth-submit').textContent = creating ? 'Create Account' : 'Log In';
+          toggle.textContent = creating ? 'Already have an account? Log in' : 'Create a new account';
+          const message = document.getElementById('pr-auth-message');
+          if (message) message.textContent = 'Connecting to secure account service…';
+        });
+      })();
+    </script>
+
     <!-- CENTERED MOBILE APP SHELL (Android Viewport max-w-430px, 100dvh flex column) -->
     <div id="app-shell" class="relative w-full max-w-[430px] h-[100dvh] bg-navy-950 border-x border-surface-800/80 flex flex-col overflow-hidden shadow-2xl">
 
@@ -156,7 +188,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.7</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.8</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -653,7 +685,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.7</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.8</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -701,7 +733,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.7 — AUTO-SELECT REAL REPORT ON HUD OPEN
+           PATHRAKSHA v1.1.8 — AUTO-SELECT REAL REPORT ON HUD OPEN
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -1813,4 +1845,849 @@
 
                 let parsedLat = latRaw !== '' ? Number(latRaw) : null;
                 let parsedLng = lngRaw !== '' ? Number(lngRaw) : null;
-                // Latitude and longitude are a pair: don't silently discard bad input or create half-pi
+                // Latitude and longitude are a pair: don't silently discard bad input or create half-pins.
+                if ((latRaw === '') !== (lngRaw === '')) {
+                    errLoc.textContent = 'Enter both latitude and longitude, or leave both blank.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+                if (parsedLat !== null && (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90)) {
+                    errLoc.textContent = 'Latitude must be between -90 and 90.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+                if (parsedLng !== null && (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)) {
+                    errLoc.textContent = 'Longitude must be between -180 and 180.';
+                    errLoc.classList.remove('hidden');
+                    return;
+                }
+
+                // One local report per road spot: show the existing report instead of creating another.
+                const candidateLocation = { lat: parsedLat, lng: parsedLng, location: locVal };
+                const existingAtLocation = this.state.hazards.find(h => !h.isSample && this.sameReportLocation(h, candidateLocation));
+                if (existingAtLocation) {
+                    errLoc.textContent = `Already reported here (${existingAtLocation.id}). Open Feed and confirm the existing report instead.`;
+                    errLoc.classList.remove('hidden');
+                    this.showToast('Already reported at this location. Please confirm the existing report.', 'amber');
+                    return;
+                }
+
+                // Map coordinate projection
+                const mapX = parsedLng !== null ? Math.max(14, Math.min(86, Math.round(50 + ((parsedLng % 0.1) * 360)))) : Math.floor(28 + Math.random() * 44);
+                const mapY = parsedLat !== null ? Math.max(16, Math.min(84, Math.round(50 - ((parsedLat % 0.1) * 360)))) : Math.floor(28 + Math.random() * 44);
+
+                // IDs must not collide with existing/sample IDs when multiple reports are submitted.
+                let newId;
+                do {
+                    const token = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                        ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+                        : `${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+                    newId = `HAZ-${token}`;
+                } while (this.state.hazards.some(h => h.id === newId));
+                const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                const newHazard = {
+                    id: newId,
+                    type: this.state.form.type,
+                    severity: this.state.form.severity,
+                    title: `${this.state.form.type} Reported — Driver Alert`,
+                    location: locVal,
+                    lat: parsedLat,
+                    lng: parsedLng,
+                    timestamp: new Date().toLocaleString(),
+                    confirmations: 1,
+                    isSample: false,
+                    mapX,
+                    mapY,
+                    description: descVal,
+                    photoUrl: this.state.form.photoDataUrl || '',
+                    reporterName: this.state.account?.displayName || 'Community driver',
+                    reporterUid: this.state.account?.uid || null,
+                    createdAtISO: new Date().toISOString()
+                };
+
+                this.state.hazards.unshift(newHazard);
+                this.state.confirmedIds.push(newId);
+                this.state.lastSubmittedId = newId;
+                this.state.selectedMapHazardId = newId;
+                this.state.hudIndex = 0;
+
+                if (!this.saveUserReportsToStorage()) {
+                    // Roll back in-memory changes so the UI doesn't show an unsaved report as successful.
+                    this.state.hazards = this.state.hazards.filter(h => h.id !== newId);
+                    this.state.confirmedIds = this.state.confirmedIds.filter(id => id !== newId);
+                    this.state.lastSubmittedId = null;
+                    this.state.selectedMapHazardId = this.state.hazards[0]?.id || null;
+                    return;
+                }
+                this.saveConfirmationsToStorage();
+
+                // Show confirmation immediately. Do not call renderAll()/navigate() first:
+                // either can invoke unrelated screen renderers and interrupt this submit flow.
+                this.state.activeScreen = 'report';
+                document.querySelectorAll('[id^="screen-"]').forEach(el => {
+                    el.classList.toggle('hidden', el.id !== 'screen-report');
+                });
+                const reportFormEl = document.getElementById('hazard-report-form');
+                const successViewEl = document.getElementById('report-success-view');
+                reportFormEl.classList.add('hidden');
+                reportFormEl.style.display = 'none';
+                successViewEl.classList.remove('hidden');
+                successViewEl.style.display = 'block';
+                document.getElementById('success-report-id').textContent = `REPORT SUBMITTED • #${newId}`;
+                const summaryEl = document.getElementById('success-report-summary');
+                summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} is saved on this phone. Checking Firebase cloud sync...`;
+                this.showToast('Report submitted on this phone. Checking cloud sync...', 'lime');
+                if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+                    summaryEl.textContent += ' Cloud sharing needs valid GPS latitude and longitude. This report is currently local only.';
+                    this.showToast('Report saved locally. Add valid GPS coordinates for cloud sharing.', 'amber');
+                    return;
+                }
+                if (window.PathrakshaCloud) {
+                    const result = await window.PathrakshaCloud.publishHazard(newHazard);
+                    if (result.ok) {
+                        newHazard.cloudSynced = true;
+                        this.state.hazards = this.state.hazards.map(h => h.id === newId ? { ...h, cloudSynced: true } : h);
+                        this.saveUserReportsToStorage();
+                        summaryEl.textContent = `${newHazard.type} (${newHazard.severity}) at ${newHazard.location} was saved on this phone and shared with the PATHRAKSHA cloud network. Reported by ${newHazard.reporterName}.`;
+                        this.showToast('Report shared with PATHRAKSHA network!', 'lime');
+                    } else {
+                        summaryEl.textContent = `Report submitted on this phone, but Firebase cloud sync failed: ${result.error}. The report is not yet shared with other devices.`;
+                        this.showToast(`Cloud sync failed: ${result.error}`, 'amber');
+                    }
+                } else {
+                    summaryEl.textContent += ' Firebase module did not load. Check internet and reload the app.';
+                    this.showToast('Firebase module did not load. Report is local only.', 'amber');
+                }
+            },
+
+            viewLastSubmittedOnMap() {
+                if (this.state.lastSubmittedId) {
+                    this.locateOnMap(this.state.lastSubmittedId);
+                } else {
+                    this.navigate('map');
+                }
+            },
+
+            resetReportForm() {
+                document.getElementById('hazard-report-form').reset();
+                this.clearUploadedPhoto();
+                this.selectReportType('Pothole');
+                this.selectReportSeverity('Medium');
+                document.getElementById('err-location').classList.add('hidden');
+                document.getElementById('err-desc').classList.add('hidden');
+                document.getElementById('report-success-view').classList.add('hidden');
+                document.getElementById('report-success-view').style.display = 'none';
+                document.getElementById('hazard-report-form').classList.remove('hidden');
+                document.getElementById('hazard-report-form').style.display = '';
+            },
+
+            /* -------------------- SCREEN 4: LIVE WARNING HUD -------------------- */
+            getHUDAlerts() {
+                // HUD is for real user/cloud reports only. Built-in sample hazards remain
+                // available for demo/map visuals but must never trigger driver warnings.
+                const pool = this.state.hazards.filter(h => !h.isSample && h.severity !== 'Cleared');
+                // Sort by Haversine distance when userGPS is available.
+                if (this.state.userGPS) {
+                    pool.sort((a, b) => this.formatDistanceFromUser(a).km - this.formatDistanceFromUser(b).km);
+                }
+                return pool;
+            },
+
+            cycleHUDAlert() {
+                const list = this.getHUDAlerts();
+                if (list.length === 0) return;
+                this.state.hudIndex = (this.state.hudIndex + 1) % list.length;
+                this.renderHUD();
+                if (this.state.settings.voiceAlerts) {
+                    this.speakCurrentHUDAlert();
+                }
+            },
+
+            toggleVoiceAlerts() {
+                this.state.settings.voiceAlerts = !this.state.settings.voiceAlerts;
+                this.saveSettingsToStorage();
+                this.renderHUD();
+                this.renderProfile();
+                if (!this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+                this.showToast(`Voice alerts ${this.state.settings.voiceAlerts ? 'ON' : 'OFF'}.`, 'lime');
+            },
+
+            speakCurrentHUDAlert() {
+                if (!('speechSynthesis' in window)) {
+                    this.showToast('Text-to-speech is not supported in this browser.', 'amber');
+                    return;
+                }
+                if (!this.state.settings.voiceAlerts) {
+                    this.showToast('Voice is currently OFF. Toggle Voice ON to hear alerts.', 'amber');
+                    return;
+                }
+                const list = this.getHUDAlerts();
+                const current = list[this.state.hudIndex] || list[0];
+                if (!current) return;
+
+                const distInfo = this.formatDistanceFromUser(current);
+                const distPhrase = distInfo.available ? `in ${distInfo.text}` : 'ahead';
+                const msg = `Warning. ${current.type} ${distPhrase} at ${current.location}. Slow down immediately.`;
+
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(msg);
+                    utter.rate = 1.02;
+                    window.speechSynthesis.speak(utter);
+                    this.showToast(`Voice Alert: "${current.type.toUpperCase()} AHEAD — SLOW DOWN"`, 'red');
+                } catch (e) {
+                    this.showToast('Unable to play speech synthesis alert.', 'amber');
+                }
+            },
+
+            renderHUD() {
+                const voiceBtn = document.getElementById('hud-voice-toggle');
+                const voiceLbl = document.getElementById('hud-voice-label');
+                if (this.state.settings.voiceAlerts) {
+                    voiceBtn.className = "px-3 py-1.5 rounded-xl bg-lime-400/15 border border-lime-400/40 text-lime-400 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition";
+                    voiceLbl.textContent = "Voice: ON";
+                } else {
+                    voiceBtn.className = "px-3 py-1.5 rounded-xl bg-surface-900 border border-surface-800 text-slate-400 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition";
+                    voiceLbl.textContent = "Voice: OFF";
+                }
+
+                const list = this.getHUDAlerts();
+                if (this.state.hudIndex >= list.length) this.state.hudIndex = 0;
+                const item = list[this.state.hudIndex];
+                const card = document.getElementById('hud-main-card');
+                const srcTag = document.getElementById('hud-source-tag');
+                const sevBadge = document.getElementById('hud-severity-badge');
+                const ring = document.getElementById('hud-beacon-ring');
+                const core = document.getElementById('hud-beacon-core');
+                const distVal = document.getElementById('hud-distance-val');
+                if (!item) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-surface-900 via-surface-900 to-navy-950 border-2 border-slate-600 text-center space-y-4";
+                    srcTag.textContent = 'LIVE USER REPORTS ONLY';
+                    sevBadge.textContent = 'NO ACTIVE REPORTS';
+                    document.getElementById('hud-hazard-type').textContent = 'NO LIVE HAZARDS';
+                    document.getElementById('hud-warning-headline').textContent = 'No active user reports';
+                    document.getElementById('hud-location-sub').textContent = 'Real reports from users will appear here. Demo samples are excluded.';
+                    distVal.textContent = '--';
+                    document.getElementById('hud-speed-val').textContent = '--';
+                    ring.className = 'absolute inset-0 rounded-full bg-slate-500/10';
+                    core.className = 'relative w-20 h-20 rounded-full bg-slate-500/10 border-2 border-slate-500 flex items-center justify-center text-slate-300';
+                    return;
+                }
+
+                const distInfo = this.formatDistanceFromUser(item);
+                const isHigh = item.severity === 'High';
+                const isCleared = item.severity === 'Cleared';
+
+                srcTag.textContent = 'REAL USER REPORT';
+                sevBadge.textContent = `${item.severity.toUpperCase()} SEVERITY`;
+                document.getElementById('hud-hazard-type').textContent = `${item.type.toUpperCase()} DETECTED`;
+                document.getElementById('hud-warning-headline').textContent = isCleared
+                    ? `${item.type.toUpperCase()} CLEARED — PROCEED SAFELY`
+                    : `${item.type.toUpperCase()} AHEAD — SLOW DOWN`;
+                document.getElementById('hud-location-sub').textContent = item.location;
+                distVal.textContent = distInfo.text;
+                document.getElementById('hud-speed-val').textContent = isHigh ? '25 km/h' : isCleared ? '50 km/h' : '35 km/h';
+
+                if (isCleared) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-lime-950/50 via-surface-900 to-navy-950 border-2 border-lime-400/60 shadow-glow-lime text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-lime-400 text-navy-950 text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-lime-400/30 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-lime-400/20 border-2 border-lime-400 flex items-center justify-center text-lime-400";
+                    distVal.className = "text-lg font-black font-mono text-lime-400 mt-0.5";
+                } else if (isHigh) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-red-950/75 via-surface-900 to-navy-950 border-2 border-red-500/70 shadow-glow-red text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-red-500/35 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-red-400";
+                    distVal.className = "text-lg font-black font-mono text-red-400 mt-0.5";
+                } else {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-amber-950/65 via-surface-900 to-navy-950 border-2 border-amber-400/70 shadow-glow-amber text-center space-y-4";
+                    sevBadge.className = "px-2.5 py-0.5 rounded-full bg-amber-400 text-navy-950 text-[10px] font-black uppercase tracking-wider";
+                    ring.className = "absolute inset-0 rounded-full bg-amber-400/35 animate-pulse-ring";
+                    core.className = "relative w-20 h-20 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-400";
+                    distVal.className = "text-lg font-black font-mono text-amber-400 mt-0.5";
+                }
+            },
+
+            /* -------------------- SCREEN 5: COMMUNITY FEED -------------------- */
+            setCommunityFilter(filter) {
+                this.state.communityFilter = filter;
+                document.querySelectorAll('.feed-tab-btn').forEach(btn => {
+                    const active = btn.getAttribute('data-feed-tab') === filter;
+                    btn.className = active
+                        ? "feed-tab-btn py-1.5 rounded-lg bg-lime-400 text-navy-950 text-[11px] font-extrabold transition"
+                        : "feed-tab-btn py-1.5 rounded-lg text-slate-300 text-[11px] font-bold transition";
+                });
+                this.renderFeed();
+            },
+
+            confirmHazard(hazardId) {
+                if (this.state.confirmedIds.includes(hazardId)) {
+                    this.showToast('You have already confirmed this hazard.', 'amber');
+                    return;
+                }
+                const target = this.state.hazards.find(h => h.id === hazardId);
+                if (!target) return;
+
+                target.confirmations = (target.confirmations || 0) + 1;
+                this.state.confirmedIds.push(hazardId);
+
+                if (!target.isSample) {
+                    this.saveUserReportsToStorage();
+                }
+                this.saveConfirmationsToStorage();
+                this.renderAll();
+                this.showToast('Hazard confirmed! Driver trust score updated.', 'lime');
+            },
+
+            renderFeed() {
+                let filtered = this.state.hazards;
+                if (this.state.communityFilter === 'SAVED') {
+                    filtered = this.state.hazards.filter(h => !h.isSample);
+                } else if (this.state.communityFilter === 'DEMO') {
+                    filtered = this.state.hazards.filter(h => h.isSample);
+                }
+
+                const listEl = document.getElementById('community-feed-list');
+                if (filtered.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="p-6 rounded-2xl bg-surface-900 border border-surface-800 text-center space-y-2.5">
+                            <p class="text-sm font-extrabold text-white">No Reports in This View</p>
+                            <p class="text-xs text-slate-400">Submit a road hazard report to populate your Saved Reports feed.</p>
+                            <button type="button" onclick="App.navigate('report')" class="px-4 py-2 rounded-xl bg-lime-400 text-navy-950 text-xs font-extrabold">Report Road Hazard</button>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = filtered.map(h => {
+                    const sevClasses = this.getSeverityBadgeClasses(h.severity);
+                    const isConfirmed = this.state.confirmedIds.includes(h.id);
+                    const distInfo = this.formatDistanceFromUser(h);
+                    const sourceBadge = h.isSample
+                        ? `<span class="px-2 py-0.5 rounded bg-surface-950 border border-surface-800 text-[9px] font-mono text-slate-400">DEMO</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-lime-400/15 border border-lime-400/40 text-[9px] font-mono font-bold text-lime-400">SAVED REPORT</span>`;
+
+                    const photoBlock = h.photoUrl
+                        ? `<div class="w-full h-32 rounded-xl overflow-hidden bg-surface-950 border border-surface-800">
+                               <img src="${h.photoUrl}" alt="${this.escapeHTML(h.type)}" class="w-full h-full object-cover">
+                           </div>`
+                        : '';
+
+                    return `
+                        <article class="p-3.5 rounded-2xl bg-surface-900 border border-surface-800 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${sevClasses.pill}">${h.severity}</span>
+                                    ${sourceBadge}
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(h.timestamp || 'Date unavailable')}</span>
+                            </div>
+
+                            ${photoBlock}
+
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-mono font-bold text-lime-400 uppercase">${h.type} • ${distInfo.text}</span>
+                                </div>
+                                <h3 class="text-sm font-extrabold text-white mt-0.5">${this.escapeHTML(h.title)}</h3>
+                                <p class="text-[11px] text-slate-400">${this.escapeHTML(h.location)}</p>
+                                <p class="text-[10px] text-lime-300 mt-1">Reported by: ${this.escapeHTML(h.reporterName || 'Community driver')}</p>
+                                <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${this.escapeHTML(h.description)}</p>
+                            </div>
+
+                            <div class="pt-2.5 border-t border-surface-800 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-mono text-slate-400"><strong class="text-white">${h.confirmations}</strong> confirmations</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="App.locateOnMap('${h.id}')" class="px-2.5 py-1.5 rounded-xl bg-surface-950 hover:bg-surface-800 border border-surface-800 text-[11px] font-bold text-slate-200 active:scale-95 transition">
+                                        Locate
+                                    </button>
+                                    <button type="button" onclick="App.confirmHazard('${h.id}')" ${isConfirmed ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition ${isConfirmed ? 'bg-lime-400/15 border border-lime-400/40 text-lime-400 cursor-default' : 'bg-lime-400 hover:bg-lime-500 text-navy-950 active:scale-95'}">
+                                        ${isConfirmed ? 'Confirmed ✓' : 'Confirm Hazard'}
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+            },
+
+            /* -------------------- FIREBASE ACCOUNT ACTIONS -------------------- */
+            async accountRegister() {
+                const name = document.getElementById('account-name-input').value.trim();
+                const email = document.getElementById('account-email-input').value.trim();
+                const password = document.getElementById('account-password-input').value;
+                if (name.length < 2) return this.accountMessage('Please enter your name (at least 2 characters).', true);
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return this.accountMessage('Please enter a valid email address.', true);
+                if (password.length < 6) return this.accountMessage('Password must be at least 6 characters.', true);
+                this.accountMessage('Creating your account...', false);
+                const result = await window.PathrakshaCloud?.register(email, password, name);
+                if (!result?.ok) return this.accountMessage(result?.error || 'Account creation failed. Please try again.', true);
+                this.accountMessage('Account created successfully. Your name will appear on new reports.', false);
+                document.getElementById('account-password-input').value = '';
+                this.renderProfile();
+            },
+
+            async accountLogin() {
+                const email = document.getElementById('account-email-input').value.trim();
+                const password = document.getElementById('account-password-input').value;
+                if (!email || !password) return this.accountMessage('Enter your email and password.', true);
+                this.accountMessage('Logging in...', false);
+                const result = await window.PathrakshaCloud?.login(email, password);
+                if (!result?.ok) return this.accountMessage(result?.error || 'Login failed. Please check your details.', true);
+                this.accountMessage('Logged in successfully.', false);
+                document.getElementById('account-password-input').value = '';
+                this.renderProfile();
+            },
+
+            async accountLogout() {
+                const result = await window.PathrakshaCloud?.logout();
+                if (!result?.ok) return this.accountMessage(result?.error || 'Could not sign out.', true);
+                this.accountMessage('Signed out. You can still browse public hazard reports.', false);
+                this.renderProfile();
+            },
+
+            accountMessage(message, isError) {
+                const el = document.getElementById('account-message');
+                if (!el) return;
+                el.textContent = message;
+                el.classList.remove('hidden', 'text-red-400', 'text-lime-300');
+                el.classList.add(isError ? 'text-red-400' : 'text-lime-300');
+            },
+
+            /* -------------------- SCREEN 6: PROFILE & SETTINGS -------------------- */
+            toggleSetting(key) {
+                if (!Object.prototype.hasOwnProperty.call(this.state.settings, key)) return;
+                this.state.settings[key] = !this.state.settings[key];
+                this.saveSettingsToStorage();
+                this.renderHUD();
+                this.renderProfile();
+                const label = key === 'pushNotifications' ? 'Push Hazard Alerts' : 'Auto Voice Warnings';
+                this.showToast(`${label} ${this.state.settings[key] ? 'ON' : 'OFF'}.`, 'lime');
+            },
+
+            verifyLocationPermission() {
+                this.acquireDeviceGPS(true);
+            },
+
+            requestResetData() {
+                this.state.resetPending = true;
+                document.getElementById('reset-default-actions').classList.add('hidden');
+                document.getElementById('reset-confirm-actions').classList.remove('hidden');
+                const hint = document.getElementById('reset-data-hint');
+                hint.textContent = 'Confirm wipe of all saved reports & preferences?';
+                hint.className = 'text-[10px] text-red-400 font-semibold';
+            },
+
+            cancelResetData() {
+                this.state.resetPending = false;
+                document.getElementById('reset-confirm-actions').classList.add('hidden');
+                document.getElementById('reset-default-actions').classList.remove('hidden');
+                const hint = document.getElementById('reset-data-hint');
+                hint.textContent = 'Clear saved reports, confirmations & settings';
+                hint.className = 'text-[10px] text-slate-400';
+            },
+
+            confirmResetData() {
+                try {
+                    localStorage.removeItem(STORAGE_KEYS.USER_REPORTS);
+                    localStorage.removeItem(STORAGE_KEYS.CONFIRMED_IDS);
+                    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
+                } catch (e) {}
+
+                this.state.resetPending = false;
+                this.state.hazards = [...DEFAULT_SAMPLE_HAZARDS];
+                this.state.confirmedIds = [];
+                this.state.settings = { pushNotifications: true, voiceAlerts: true };
+                this.state.hudIndex = 0;
+                this.state.selectedMapHazardId = DEFAULT_SAMPLE_HAZARDS[0].id;
+                this.cancelResetData();
+                this.renderAll();
+                this.showToast('All local reports, confirmations & settings cleared.', 'lime');
+            },
+
+            renderProfile() {
+                const userReportsCount = this.state.hazards.filter(h => !h.isSample).length;
+                const account = this.state.account || {};
+                const statusEl = document.getElementById('account-status');
+                const badgeEl = document.getElementById('account-state-badge');
+                const signedInEl = document.getElementById('account-signed-in');
+                const formEl = document.getElementById('account-auth-form');
+                const logoutEl = document.getElementById('account-logout-button');
+                if (statusEl) statusEl.textContent = account.status || (account.uid ? 'Connected to Firebase' : 'Guest mode');
+                if (badgeEl) {
+                    badgeEl.textContent = account.uid && !account.isAnonymous ? 'SIGNED IN' : 'GUEST';
+                    badgeEl.className = account.uid && !account.isAnonymous
+                        ? 'px-2 py-1 rounded-lg bg-lime-400/10 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-300'
+                        : 'px-2 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-[9px] font-mono font-bold text-amber-300';
+                }
+                if (signedInEl) signedInEl.classList.toggle('hidden', !(account.uid && !account.isAnonymous));
+                if (formEl) formEl.classList.toggle('hidden', !!(account.uid && !account.isAnonymous));
+                if (logoutEl) logoutEl.classList.toggle('hidden', !(account.uid && !account.isAnonymous));
+                const nameEl = document.getElementById('account-display-name');
+                const emailEl = document.getElementById('account-email');
+                if (nameEl) nameEl.textContent = account.displayName || 'PATHRAKSHA Driver';
+                if (emailEl) emailEl.textContent = account.email || '';
+                const identityName = document.querySelector('#screen-profile .driver-identity-name');
+                if (identityName) identityName.textContent = account.displayName || 'Road Guardian Driver';
+                document.getElementById('profile-driver-id').textContent = `ID: ${this.state.driverId}`;
+                document.getElementById('profile-contribution-summary').textContent = `${userReportsCount} saved report(s) • ${this.state.confirmedIds.length} confirmation(s)`;
+
+                ['pushNotifications', 'voiceAlerts'].forEach(key => {
+                    const btn = document.getElementById(`toggle-${key}`);
+                    const active = !!this.state.settings[key];
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', String(active));
+                        btn.className = active
+                            ? "w-12 h-6 rounded-full bg-lime-400 p-0.5 transition-colors flex items-center justify-end shrink-0"
+                            : "w-12 h-6 rounded-full bg-surface-800 p-0.5 transition-colors flex items-center justify-start shrink-0";
+                    }
+                });
+            },
+
+            /* -------------------- TOAST HELPER -------------------- */
+            showToast(msg, tone = 'lime') {
+                const banner = document.getElementById('toast-banner');
+                const textEl = document.getElementById('toast-message');
+                if (!banner || !textEl) return;
+
+                textEl.textContent = msg;
+                const borderClass = tone === 'red'
+                    ? 'border-red-500/70'
+                    : tone === 'amber'
+                        ? 'border-amber-400/70'
+                        : 'border-lime-400/60';
+                banner.className = `absolute top-16 left-3 right-3 z-50 px-3.5 py-2.5 rounded-xl bg-surface-900 border ${borderClass} shadow-xl flex items-center justify-between gap-2 text-xs font-semibold text-white transition-all`;
+                banner.classList.remove('hidden');
+
+                if (this._toastTimer) clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => {
+                    this.hideToast();
+                }, 3600);
+            },
+
+            hideToast() {
+                const banner = document.getElementById('toast-banner');
+                if (banner) banner.classList.add('hidden');
+            }
+        };
+
+        // Expose the app to the Firebase module while keeping existing inline controls working.
+        window.App = App;
+
+        // If Android Chrome restores an older page from its back-forward cache,
+        // reload the current GitHub Pages document so the latest app version is used.
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                const url = new URL(window.location.href);
+                if (url.searchParams.get('build') !== '1.1.8') {
+                    url.searchParams.set('build', '1.1.8');
+                    window.location.replace(url.toString());
+                }
+            }
+        });
+
+        // Boot application on DOM ready
+        window.addEventListener('DOMContentLoaded', () => {
+            App.init();
+        });
+    </script>
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+        import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: 'AIzaSyBSfJlnadrp4FmOw-I-tsV_o74a-x6B5dY',
+            authDomain: 'pathraksha-d35d4.firebaseapp.com',
+            projectId: 'pathraksha-d35d4',
+            storageBucket: 'pathraksha-d35d4.firebasestorage.app',
+            messagingSenderId: '32277708708',
+            appId: '1:32277708708:web:83ebad3a6d0a87376d8b31',
+            measurementId: 'G-34W9874KXE'
+        };
+
+        const cloud = { app: null, auth: null, db: null, uid: null, user: null, ready: false, unsubscribe: null, readyPromise: null };
+        const friendlyError = (error) => {
+            const code = error?.code || '';
+            const map = {
+                'auth/email-already-in-use': 'This email already has an account. Please log in.',
+                'auth/invalid-email': 'The email address is invalid.',
+                'auth/weak-password': 'Choose a stronger password with at least 6 characters.',
+                'auth/invalid-credential': 'Email or password is incorrect.',
+                'auth/user-not-found': 'No account found with this email. Create an account first.',
+                'auth/wrong-password': 'Password is incorrect.',
+                'auth/too-many-requests': 'Too many attempts. Please wait and try again.',
+                'auth/network-request-failed': 'Network error. Check your internet connection.',
+                'permission-denied': 'Firestore permission denied. Check the published Firestore Rules.',
+                'unavailable': 'Firebase is temporarily unavailable. Try again shortly.'
+            };
+            return map[code] || `${code ? code + ': ' : ''}${error?.message || 'Unknown Firebase error'}`;
+        };
+
+        let authGateMode = 'login';
+        function setAuthGate(user) {
+            const gate = document.getElementById('pathraksha-auth-gate');
+            if (!gate) return;
+            const authenticated = !!user && !user.isAnonymous;
+            gate.classList.toggle('hidden', authenticated);
+            if (!authenticated) {
+                const title = document.getElementById('pr-auth-title');
+                const subtitle = document.getElementById('pr-auth-subtitle');
+                const nameWrap = document.getElementById('pr-auth-name-wrap');
+                const password = document.getElementById('pr-auth-password');
+                const submit = document.getElementById('pr-auth-submit');
+                const toggle = document.getElementById('pr-auth-switch');
+                const creating = authGateMode === 'register';
+                title.textContent = creating ? 'Create your account' : 'Welcome back';
+                subtitle.textContent = creating ? 'Join PATHRAKSHA and help make roads safer for everyone.' : 'Log in to protect your journey and report road hazards.';
+                nameWrap.classList.toggle('hidden', !creating);
+                password.autocomplete = creating ? 'new-password' : 'current-password';
+                submit.textContent = creating ? 'Create Account' : 'Log In';
+                toggle.textContent = creating ? 'Already have an account? Log in' : 'Create a new account';
+            }
+        }
+        function setAuthMessage(message, isError=true) {
+            const el = document.getElementById('pr-auth-message');
+            if (!el) return;
+            el.textContent = message || '';
+            el.style.color = isError ? '#FCA5A5' : '#A3E635';
+        }
+        function wireAuthGate() {
+            const form = document.getElementById('pr-auth-form');
+            const toggle = document.getElementById('pr-auth-switch');
+            if (!form || form.dataset.wired) return;
+            form.dataset.wired = '1';
+            authGateMode = form.dataset.authMode || 'login';
+            toggle.addEventListener('click', () => {
+                authGateMode = authGateMode === 'login' ? 'register' : 'login';
+                form.dataset.authMode = authGateMode;
+                setAuthMessage('');
+                setAuthGate(null);
+            });
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const email = document.getElementById('pr-auth-email').value.trim();
+                const password = document.getElementById('pr-auth-password').value;
+                const name = document.getElementById('pr-auth-name').value.trim();
+                if (authGateMode === 'register' && !name) return setAuthMessage('Please enter your name.');
+                if (!email || !password) return setAuthMessage('Enter your email address and password.');
+                const submit = document.getElementById('pr-auth-submit');
+                submit.disabled = true; submit.textContent = authGateMode === 'register' ? 'Creating account…' : 'Logging in…';
+                setAuthMessage('Please wait…', false);
+                const submittedMode = authGateMode;
+                try {
+                    const result = submittedMode === 'register' ? await register(email, password, name) : await login(email, password);
+                    if (!result?.ok) {
+                        setAuthMessage(result?.error || 'Could not complete your request. Please try again.');
+                        return;
+                    }
+                    document.getElementById('pr-auth-password').value = '';
+                    setAuthMessage('Success. Opening PATHRAKSHA…', false);
+                    if (submittedMode === 'register') {
+                        authGateMode = 'login';
+                        form.dataset.authMode = 'login';
+                    }
+                } catch (error) {
+                    console.error('PATHRAKSHA account form failed:', error);
+                    setAuthMessage(friendlyError(error));
+                } finally {
+                    submit.disabled = false;
+                    submit.textContent = authGateMode === 'register' ? 'Create Account' : 'Log In';
+                }
+            });
+        }
+
+        function applyUser(user) {
+            cloud.user = user || null;
+            cloud.uid = user?.uid || null;
+            cloud.ready = !!user && !user.isAnonymous;
+            setAuthGate(user);
+            if (window.App) {
+                window.App.state.account = {
+                    uid: user?.uid || null,
+                    displayName: user?.displayName || '',
+                    email: user?.email || '',
+                    isAnonymous: user?.isAnonymous ?? true,
+                    status: user ? (user.isAnonymous ? 'Connected as guest. Create an account to show your name.' : 'Connected to Firebase') : 'Connecting to Firebase...'
+                };
+                window.App.renderProfile();
+            }
+            if (user && !user.isAnonymous && cloud.db) startHazardListener();
+            else if (cloud.unsubscribe) { cloud.unsubscribe(); cloud.unsubscribe = null; }
+        }
+
+        function startHazardListener() {
+            if (!cloud.db || !cloud.user) return;
+            if (cloud.unsubscribe) cloud.unsubscribe();
+            cloud.unsubscribe = onSnapshot(collection(cloud.db, 'hazards'), (snapshot) => {
+                const incoming = [];
+                snapshot.forEach((snap) => {
+                    const d = snap.data();
+                    if (!d || !d.id || d.lat == null || d.lng == null) return;
+                    let displayTime = d.timestamp || 'Cloud report';
+                    try {
+                        const date = d.createdAt?.toDate ? d.createdAt.toDate() : (d.createdAtISO ? new Date(d.createdAtISO) : null);
+                        if (date && !Number.isNaN(date.getTime())) displayTime = date.toLocaleString();
+                    } catch (_) {}
+                    incoming.push({
+                        id: d.id, type: d.type || 'Pothole', severity: d.severity || 'Medium',
+                        title: d.title || `${d.type || 'Road hazard'} Reported`,
+                        location: d.location || 'Unknown location', lat: Number(d.lat), lng: Number(d.lng),
+                        timestamp: displayTime, confirmations: Number(d.confirmations) || 1,
+                        isSample: false, cloudSynced: true, mapX: Number(d.mapX) || 50, mapY: Number(d.mapY) || 50,
+                        description: d.description || '', photoUrl: '', reporterName: d.reporterName || 'Community driver', reporterUid: d.reporterUid || null
+                    });
+                });
+                const local = (window.App?.state?.hazards || []).filter(h => !h.isSample && !h.cloudSynced);
+                const merged = [];
+                [...incoming, ...local].forEach(h => {
+                    const idx = merged.findIndex(x => x.id === h.id || window.App.sameReportLocation(x, h));
+                    if (idx < 0) merged.push(h);
+                    else if (h.id === merged[idx].id) merged[idx] = { ...merged[idx], ...h };
+                });
+                const samples = (window.App?.state?.hazards || []).filter(h => h.isSample);
+                if (window.App) {
+                    window.App.state.hazards = [...merged, ...samples];
+                    window.App.saveUserReportsToStorage();
+                    window.App.renderAll();
+                }
+            }, (error) => {
+                console.error('PATHRAKSHA cloud listener:', error);
+                if (window.App) window.App.state.account.status = `Firestore read error: ${friendlyError(error)}`;
+                window.App?.renderProfile();
+            });
+        }
+
+        async function startCloud() {
+            try {
+                cloud.app = initializeApp(firebaseConfig);
+                cloud.auth = getAuth(cloud.app);
+                cloud.db = getFirestore(cloud.app);
+                let resolveReady;
+                cloud.readyPromise = new Promise(resolve => { resolveReady = resolve; });
+                wireAuthGate();
+                window.PathrakshaAuthReady = true;
+                onAuthStateChanged(cloud.auth, async (user) => {
+                    if (user?.isAnonymous) {
+                        applyUser(null);
+                        try { await signOut(cloud.auth); } catch (e) { console.error('Could not clear guest session:', e); }
+                        return;
+                    }
+                    if (user) {
+                        applyUser(user);
+                        resolveReady(user);
+                    } else {
+                        applyUser(null);
+                    }
+                }, (error) => {
+                    console.error('PATHRAKSHA auth state error:', error);
+                    if (window.App) {
+                        window.App.state.account.status = `Authentication error: ${friendlyError(error)}`;
+                        window.App.renderProfile();
+                    }
+                    resolveReady(null);
+                });
+                if (cloud.auth.currentUser && !cloud.auth.currentUser.isAnonymous) {
+                    applyUser(cloud.auth.currentUser);
+                    resolveReady(cloud.auth.currentUser);
+                } else if (cloud.auth.currentUser?.isAnonymous) {
+                    await signOut(cloud.auth);
+                }
+                return true;
+            } catch (error) {
+                console.error('PATHRAKSHA Firebase startup failed:', error);
+                setAuthMessage('Firebase sign-in could not start: ' + friendlyError(error));
+                if (window.App) {
+                    window.App.state.account.status = `Firebase connection error: ${friendlyError(error)}`;
+                    window.App.renderProfile();
+                }
+                return false;
+            }
+        }
+
+        async function waitForAuth() {
+            if (cloud.ready && cloud.user) return cloud.user;
+            if (cloud.readyPromise) {
+                const user = await Promise.race([cloud.readyPromise, new Promise(resolve => setTimeout(() => resolve(null), 12000))]);
+                if (user) return user;
+            }
+            throw new Error('Firebase authentication is not ready. Reload the app and check internet/Firebase Authentication.');
+        }
+
+        async function register(email, password, displayName) {
+            try {
+                if (!cloud.auth) throw new Error('Firebase is still connecting. Please wait and try again.');
+                const credential = await createUserWithEmailAndPassword(cloud.auth, email, password);
+                await updateProfile(credential.user, { displayName });
+                await setDoc(doc(cloud.db, 'users', credential.user.uid), {
+                    uid: credential.user.uid, displayName, email: credential.user.email,
+                    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+                }, { merge: true });
+                applyUser(cloud.auth.currentUser);
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA registration failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        async function login(email, password) {
+            try {
+                await signInWithEmailAndPassword(cloud.auth, email, password);
+                applyUser(cloud.auth.currentUser);
+                const user = cloud.auth.currentUser;
+                if (user?.displayName) {
+                    await setDoc(doc(cloud.db, 'users', user.uid), {
+                        uid: user.uid, displayName: user.displayName, email: user.email,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                }
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA login failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        async function logout() {
+            try {
+                await signOut(cloud.auth);
+                applyUser(null);
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA sign-out failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        async function publishHazard(hazard) {
+            try {
+                const user = await waitForAuth();
+                if (!cloud.db || !user) throw new Error('Firebase is not connected.');
+                if (!Number.isFinite(Number(hazard.lat)) || !Number.isFinite(Number(hazard.lng))) throw new Error('Valid GPS latitude and longitude are required for cloud sharing.');
+                const ref = doc(cloud.db, 'hazards', hazard.id);
+                await setDoc(ref, {
+                    id: hazard.id, type: hazard.type, severity: hazard.severity,
+                    title: hazard.title, location: hazard.location,
+                    lat: Number(hazard.lat), lng: Number(hazard.lng),
+                    confirmations: 1, createdAt: serverTimestamp(), createdAtISO: hazard.createdAtISO || new Date().toISOString(),
+                    timestamp: hazard.timestamp, description: hazard.description || '',
+                    mapX: Number(hazard.mapX) || 50, mapY: Number(hazard.mapY) || 50,
+                    reporterUid: user.uid, reporterName: user.displayName || hazard.reporterName || 'Community driver'
+                });
+                return { ok: true };
+            } catch (error) {
+                console.error('PATHRAKSHA cloud report failed:', error);
+                return { ok: false, error: friendlyError(error) };
+            }
+        }
+
+        window.PathrakshaCloud = { register, login, logout, publishHazard };
+        startCloud();
+    </script>
+</body>
+</html>
