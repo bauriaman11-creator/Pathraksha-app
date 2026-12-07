@@ -156,7 +156,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.4</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.5</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -653,7 +653,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.4</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.5</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -701,7 +701,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.4 — REPORT SUCCESS FIX + REAL STREET MAP
+           PATHRAKSHA v1.1.5 — HUD REAL REPORTS ONLY + REPORT SUCCESS FIX
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -1901,9 +1901,10 @@
 
             /* -------------------- SCREEN 4: LIVE WARNING HUD -------------------- */
             getHUDAlerts() {
-                const active = this.state.hazards.filter(h => h.severity !== 'Cleared');
-                const pool = active.length > 0 ? [...active] : [...this.state.hazards];
-                // Sort by Haversine distance when userGPS is available
+                // HUD is for real user/cloud reports only. Built-in sample hazards remain
+                // available for demo/map visuals but must never trigger driver warnings.
+                const pool = this.state.hazards.filter(h => !h.isSample && h.severity !== 'Cleared');
+                // Sort by Haversine distance when userGPS is available.
                 if (this.state.userGPS) {
                     pool.sort((a, b) => this.formatDistanceFromUser(a).km - this.formatDistanceFromUser(b).km);
                 }
@@ -1973,20 +1974,31 @@
                 const list = this.getHUDAlerts();
                 if (this.state.hudIndex >= list.length) this.state.hudIndex = 0;
                 const item = list[this.state.hudIndex];
-                if (!item) return;
-
-                const distInfo = this.formatDistanceFromUser(item);
-                const isHigh = item.severity === 'High';
-                const isCleared = item.severity === 'Cleared';
-
                 const card = document.getElementById('hud-main-card');
                 const srcTag = document.getElementById('hud-source-tag');
                 const sevBadge = document.getElementById('hud-severity-badge');
                 const ring = document.getElementById('hud-beacon-ring');
                 const core = document.getElementById('hud-beacon-core');
                 const distVal = document.getElementById('hud-distance-val');
+                if (!item) {
+                    card.className = "relative overflow-hidden p-5 rounded-3xl bg-gradient-to-b from-surface-900 via-surface-900 to-navy-950 border-2 border-slate-600 text-center space-y-4";
+                    srcTag.textContent = 'LIVE USER REPORTS ONLY';
+                    sevBadge.textContent = 'NO ACTIVE REPORTS';
+                    document.getElementById('hud-hazard-type').textContent = 'NO LIVE HAZARDS';
+                    document.getElementById('hud-warning-headline').textContent = 'No active user reports';
+                    document.getElementById('hud-location-sub').textContent = 'Real reports from users will appear here. Demo samples are excluded.';
+                    distVal.textContent = '--';
+                    document.getElementById('hud-speed-val').textContent = '--';
+                    ring.className = 'absolute inset-0 rounded-full bg-slate-500/10';
+                    core.className = 'relative w-20 h-20 rounded-full bg-slate-500/10 border-2 border-slate-500 flex items-center justify-center text-slate-300';
+                    return;
+                }
 
-                srcTag.textContent = item.isSample ? 'DEMO' : 'SAVED REPORT';
+                const distInfo = this.formatDistanceFromUser(item);
+                const isHigh = item.severity === 'High';
+                const isCleared = item.severity === 'Cleared';
+
+                srcTag.textContent = 'REAL USER REPORT';
                 sevBadge.textContent = `${item.severity.toUpperCase()} SEVERITY`;
                 document.getElementById('hud-hazard-type').textContent = `${item.type.toUpperCase()} DETECTED`;
                 document.getElementById('hud-warning-headline').textContent = isCleared
