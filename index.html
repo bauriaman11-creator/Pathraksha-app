@@ -156,7 +156,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.5</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.6</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -653,7 +653,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.5</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.6</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -701,7 +701,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.5 — HUD REAL REPORTS ONLY + REPORT SUCCESS FIX
+           PATHRAKSHA v1.1.6 — HUD REAL REPORTS ONLY + REPORT SUCCESS FIX
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -800,6 +800,7 @@
                 gpsError: '',
                 gpsWatchId: null,
                 gpsTrackingActive: false,
+                proximityAlertState: {},
                 resetPending: false,
                 hazards: [],
                 confirmedIds: [],
@@ -1143,6 +1144,44 @@
                     .replace(/'/g, '&#39;');
             },
 
+            getNearestLiveHazard(maxMeters = 500) {
+                if (!this.state.userGPS) return null;
+                const candidates = this.state.hazards
+                    .filter(h => !h.isSample && h.severity !== 'Cleared')
+                    .map(h => ({ hazard: h, distance: this.formatDistanceFromUser(h) }))
+                    .filter(x => x.distance.available && x.distance.km * 1000 <= maxMeters)
+                    .sort((a, b) => a.distance.km - b.distance.km);
+                return candidates[0] || null;
+            },
+
+            checkAutomaticProximityAlerts() {
+                const nearest = this.getNearestLiveHazard(500);
+                if (!nearest) {
+                    this.state.proximityAlertState = {};
+                    return;
+                }
+                const meters = nearest.distance.km * 1000;
+                const threshold = meters <= 100 ? 100 : meters <= 300 ? 300 : 500;
+                const key = `${nearest.hazard.id}:${threshold}`;
+                if (this.state.proximityAlertState[key]) return;
+                this.state.proximityAlertState[key] = true;
+                if (this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
+                    const msg = threshold === 100
+                        ? `Warning. Reported road hazard within 100 meters. ${nearest.hazard.severity} severity.`
+                        : threshold === 300
+                            ? `Caution. Reported road hazard within 300 meters.`
+                            : `Caution. Reported road hazard within 500 meters.`;
+                    try {
+                        window.speechSynthesis.cancel();
+                        const utterance = new SpeechSynthesisUtterance(msg);
+                        utterance.lang = 'en-IN';
+                        utterance.rate = 0.95;
+                        window.speechSynthesis.speak(utterance);
+                    } catch (e) {}
+                }
+                this.showToast(`Road hazard report nearby: ${Math.round(meters)} m away.`, threshold === 100 ? 'red' : 'amber');
+            },
+
             /* -------------------- SCREEN 1: HOME DASHBOARD -------------------- */
             toggleHeroSimulation() {
                 this.state.heroHazardMode = !this.state.heroHazardMode;
@@ -1202,22 +1241,23 @@
                 const subtext = document.getElementById('hero-subtext');
                 const simBtnText = document.getElementById('hero-sim-btn-text');
 
-                const primaryAlert = activeUserHazards[0] || this.state.hazards.find(h => h.severity !== 'Cleared') || this.state.hazards[0];
-                const showDangerCard = this.state.heroHazardMode || activeUserHazards.length > 0;
+                const nearestLive = this.getNearestLiveHazard(500);
+                const primaryAlert = nearestLive?.hazard || null;
+                const showDangerCard = !!primaryAlert;
 
                 if (showDangerCard && primaryAlert) {
-                    const distInfo = this.formatDistanceFromUser(primaryAlert);
+                    const distInfo = nearestLive.distance;
                     card.className = "relative overflow-hidden p-5 rounded-2xl bg-gradient-to-br from-red-950/70 via-surface-900 to-surface-950 border border-red-500/60 shadow-glow-red transition-all";
                     pulseRing.className = "absolute inset-0 rounded-full bg-red-500/30 animate-pulse-ring";
                     iconCircle.className = "relative w-14 h-14 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center text-red-400";
                     safeSvg.classList.add('hidden');
                     warnSvg.classList.remove('hidden');
                     badge.className = "px-2 py-0.5 rounded bg-red-500 text-white text-[10px] font-extrabold uppercase tracking-wider";
-                    badge.textContent = "HAZARD DETECTED";
+                    badge.textContent = "HAZARD WITHIN 500m";
                     distTag.className = "text-xs font-mono font-bold text-red-400";
-                    distTag.textContent = distInfo.available ? `${distInfo.text} Ahead` : distInfo.text;
+                    distTag.textContent = `${distInfo.text} Nearby`;
                     headline.textContent = `${primaryAlert.type} — ${primaryAlert.severity} Risk`;
-                    subtext.textContent = `${primaryAlert.location}`;
+                    subtext.textContent = `${primaryAlert.location} • GPS proximity only; direction not verified`;
                     simBtnText.textContent = this.state.heroHazardMode ? "Reset Safe View" : "Simulate Alert";
                 } else {
                     card.className = "relative overflow-hidden p-5 rounded-2xl bg-gradient-to-br from-surface-900 via-navy-900 to-surface-950 border border-lime-400/40 shadow-glow-lime transition-all";
@@ -1230,12 +1270,12 @@
                     distTag.className = "text-xs font-mono font-bold text-lime-400";
                     distTag.textContent = `${userReports.length} Saved`;
                     headline.textContent = "No Active Saved Hazards";
-                    subtext.textContent = `${this.state.hazards.filter(h => h.isSample).length} demo sample alerts loaded in network.`;
+                    subtext.textContent = this.state.userGPS ? "No real user-reported hazards within 500 m." : "Turn on GPS to check for real hazards within 500 m.";
                     simBtnText.textContent = "Simulate Hazard";
                 }
 
                 // Recent Road Alerts: prioritize actual saved reports first, then DEMO items
-                const recentItems = [...userReports, ...this.state.hazards.filter(h => h.isSample)].slice(0, 3);
+                const recentItems = userReports.slice(0, 3);
                 const listEl = document.getElementById('home-recent-list');
                 listEl.innerHTML = recentItems.map(h => {
                     const sev = this.getSeverityBadgeClasses(h.severity);
@@ -1636,8 +1676,10 @@
                     if (hud) hud.textContent = `Live GPS tracking (${lat.toFixed(6)}, ${lng.toFixed(6)}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
                     if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
                     this.updateRealMapUserMarker();
+                    this.renderHome();
                     this.renderMap();
                     this.renderHUD();
+                    this.checkAutomaticProximityAlerts();
                 }, (err) => {
                     const msg = this.getGeolocationErrorMessage(err);
                     if (hint) { hint.textContent = msg; hint.className = 'text-[10px] text-amber-400'; }
