@@ -188,7 +188,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.2.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.3.0</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -688,9 +688,9 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.2.0</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.3.0</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
-                    <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
+                    <p class="text-[10px] text-slate-400 leading-relaxed">GPS proximity alerts estimate straight-line distance; they do not confirm lane, direction of travel, or actual braking. Keep PATHRAKSHA open in the foreground during testing. Android browsers may pause GPS or speech when the app is in the background or the screen is locked. Sensor-based pothole detection and automatic vehicle control are not active in this app version.</p>
                 </div>
 
                 <!-- Sign out is deliberately the last profile action -->
@@ -736,7 +736,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.2.0 — AUTO-SELECT REAL REPORT ON HUD OPEN
+           PATHRAKSHA v1.3.0 — AUTO-SELECT REAL REPORT ON HUD OPEN
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -826,6 +826,8 @@
 
         const App = {
             hudRefreshTimer: null,
+            speechAlertPending: {},
+            speechAlertLastAttempt: {},
             state: {
                 activeScreen: 'home',
                 navHistory: ['home'],
@@ -1094,10 +1096,12 @@
                     return { text: 'No GPS pin', km: Infinity, available: false };
                 }
                 const km = this.haversineKm(this.state.userGPS.lat, this.state.userGPS.lng, hazard.lat, hazard.lng);
+                const accuracy = Number(this.state.userGPS.accuracy || 0);
+                const approx = accuracy > 50 ? '~' : '';
                 if (km < 1) {
-                    return { text: `${Math.max(10, Math.round(km * 1000))} m`, km, available: true };
+                    return { text: `${approx}${Math.max(10, Math.round(km * 1000))} m${accuracy > 100 ? ` (±${accuracy}m)` : ''}`, km, available: true };
                 }
-                return { text: `${km.toFixed(1)} km`, km, available: true };
+                return { text: `${approx}${km.toFixed(1)} km${accuracy > 100 ? ` (±${accuracy}m)` : ''}`, km, available: true };
             },
 
             getGeolocationErrorMessage(err) {
@@ -1145,7 +1149,9 @@
                         this.state.userGPS = {
                             lat: pos.coords.latitude,
                             lng: pos.coords.longitude,
-                            accuracy: Math.round(pos.coords.accuracy || 0)
+                            accuracy: Math.round(pos.coords.accuracy || 0),
+                            timestamp: pos.timestamp || Date.now(),
+                            source: 'one-shot'
                         };
                         this.state.gpsError = '';
                         const coordStr = `${this.state.userGPS.lat.toFixed(4)}, ${this.state.userGPS.lng.toFixed(4)}`;
@@ -1175,7 +1181,7 @@
                         this.renderAll();
                         if (showFeedback) this.showToast(this.state.gpsError, 'amber');
                     },
-                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                    { enableHighAccuracy: true, timeout: 25000, maximumAge: 10000 }
                 );
             },
 
@@ -1227,56 +1233,45 @@
                     return;
                 }
                 const meters = nearest.distance.km * 1000;
+                const accuracy = Number(this.state.userGPS?.accuracy || 0);
+                // Do not trigger a distance-based spoken warning from a very weak
+                // initial fix; wait for the GPS watch to refine the location.
+                if (accuracy > 150) return;
                 const threshold = meters <= 100 ? 100 : meters <= 300 ? 300 : 500;
                 const key = `${nearest.hazard.id}:${threshold}`;
                 if (this.state.proximityAlertState[key]) return;
-                this.state.proximityAlertState[key] = true;
-                if (this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
-                    const msg = threshold === 100
-                        ? `Warning. Reported road hazard within 100 meters. ${nearest.hazard.severity} severity.`
-                        : threshold === 300
-                            ? `Caution. Reported road hazard within 300 meters.`
-                            : `Caution. Reported road hazard within 500 meters.`;
-                    try {
-                        window.speechSynthesis.cancel();
-                        const utterance = new SpeechSynthesisUtterance(msg);
-                        utterance.lang = 'en-IN';
-                        utterance.rate = 0.95;
-                        // Resume a paused Android speech queue before speaking.
-                        window.speechSynthesis.resume();
-                        window.speechSynthesis.speak(utterance);
-                    } catch (e) {}
+                if (!this.state.settings.voiceAlerts) return;
+                if (!('speechSynthesis' in window)) {
+                    this.showToast('Nearby hazard on screen. This browser cannot play voice alerts.', 'amber');
+                    return;
                 }
-                this.showToast(`Road hazard report nearby: ${Math.round(meters)} m away.`, threshold === 100 ? 'red' : 'amber');
+                const msg = threshold === 100
+                    ? `Warning. Reported road hazard within 100 meters. ${nearest.hazard.severity} severity. Slow down carefully.`
+                    : threshold === 300
+                        ? `Caution. Reported road hazard within 300 meters. Stay alert.`
+                        : `Caution. Reported road hazard within 500 meters. Stay alert.`;
+                // Mark the alert complete only when the browser confirms speech
+                // playback has actually started. If Android blocks speech, retry
+                // after a short cooldown instead of silently losing the warning.
+                const speechQueued = this.speakProximityAlert(msg, key);
+                if (speechQueued) this.showToast(`Road hazard report nearby: ${Math.round(meters)} m away.`, threshold === 100 ? 'red' : 'amber');
             },
 
             /* -------------------- SCREEN 1: HOME DASHBOARD -------------------- */
             startHomeLiveAlerts() {
-                // A real tap both grants/refreshes GPS permission and unlocks browser speech.
-                // Browsers may block speech that is first attempted from a background GPS callback.
-                if (this.state.gpsTrackingActive) {
-                    this.toggleLiveGPS();
-                    return;
-                }
-                if ('speechSynthesis' in window) {
-                    this.state.settings.voiceAlerts = true;
-                    this.state.proximityAlertState = {};
-                    this.saveSettingsToStorage();
-                    this.renderHUD();
-                    this.renderProfile();
-                    try {
-                        window.speechSynthesis.cancel();
-                        const ready = new SpeechSynthesisUtterance('PATHRAKSHA voice alerts enabled.');
-                        ready.lang = 'en-IN';
-                        ready.rate = 0.95;
-                        window.speechSynthesis.speak(ready);
-                    } catch (e) {
-                        this.showToast('Voice engine could not start. Check Android text-to-speech settings.', 'amber');
-                    }
-                } else {
-                    this.showToast('This browser does not support voice alerts. GPS warnings will still appear on screen.', 'amber');
-                }
-                this.toggleLiveGPS();
+                // Do not stop GPS if it was already started from the HUD/Map.
+                // A direct tap also gives Android Chrome its best opportunity to
+                // unlock speech synthesis for later proximity callbacks.
+                this.state.settings.voiceAlerts = true;
+                this.state.proximityAlertState = {};
+                this.speechAlertPending = {};
+                this.speechAlertLastAttempt = {};
+                this.saveSettingsToStorage();
+                this.renderHUD();
+                this.renderProfile();
+                this.unlockVoiceFromUserTap();
+                if (!this.state.gpsTrackingActive) this.toggleLiveGPS();
+                else this.showToast('Live GPS is already running. Voice alerts enabled.', 'lime');
                 this.checkAutomaticProximityAlerts();
             },
 
@@ -1725,6 +1720,102 @@
                 document.getElementById('err-location').classList.add('hidden');
             },
 
+            applyLiveGPSPosition(pos, source = 'live') {
+                if (!pos || !pos.coords) return;
+                const lat = Number(pos.coords.latitude.toFixed(6));
+                const lng = Number(pos.coords.longitude.toFixed(6));
+                const accuracy = Math.round(pos.coords.accuracy || 0);
+                const incomingTimestamp = pos.timestamp || Date.now();
+                if (this.state.userGPS?.timestamp && incomingTimestamp < this.state.userGPS.timestamp) return;
+                this.state.userGPS = { lat, lng, accuracy, timestamp: incomingTimestamp, source };
+                this.state.gpsError = '';
+                const latField = document.getElementById('report-lat-field');
+                const lngField = document.getElementById('report-lng-field');
+                const locField = document.getElementById('report-location-field');
+                const hint = document.getElementById('gps-status-hint');
+                if (latField) latField.value = lat;
+                if (lngField) lngField.value = lng;
+                if (locField && (!locField.value.trim() || /^GPS Sector \(/i.test(locField.value.trim()))) locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                const liveStamp = new Date(pos.timestamp || Date.now()).toLocaleTimeString();
+                const quality = accuracy > 100 ? 'Approximate GPS' : accuracy > 35 ? 'GPS improving' : 'GPS accurate';
+                const liveStatus = `${quality} • ${lat.toFixed(6)}, ${lng.toFixed(6)} • accuracy ±${accuracy}m • updated ${liveStamp}`;
+                if (hint) { hint.textContent = liveStatus; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
+                const coord = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                const home = document.getElementById('home-gps-chip');
+                const map = document.getElementById('map-gps-readout');
+                const hud = document.getElementById('hud-gps-status-text');
+                const profile = document.getElementById('profile-gps-status');
+                if (home) { home.textContent = `GPS: ${coord} (±${accuracy}m)`; home.className = 'text-[10px] font-mono text-lime-400'; }
+                if (map) map.textContent = `User GPS: ${coord} • accuracy ±${accuracy}m`;
+                if (hud) hud.textContent = `${quality} (${coord}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
+                if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
+                this.updateRealMapUserMarker();
+                this.state.hudIndex = 0;
+                this.renderHome();
+                this.renderMap();
+                this.renderHUD();
+                this.checkAutomaticProximityAlerts();
+            },
+
+            unlockVoiceFromUserTap() {
+                if (!('speechSynthesis' in window)) {
+                    this.showToast('This browser does not support spoken alerts. On-screen alerts remain available.', 'amber');
+                    return false;
+                }
+                try {
+                    const synth = window.speechSynthesis;
+                    synth.cancel();
+                    synth.resume();
+                    const ready = new SpeechSynthesisUtterance('PATHRAKSHA voice alerts enabled.');
+                    ready.lang = 'en-IN';
+                    ready.rate = 0.95;
+                    const voices = synth.getVoices ? synth.getVoices() : [];
+                    const chosen = voices.find(v => /^en-IN$/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+                    if (chosen) ready.voice = chosen;
+                    ready.onerror = () => this.showToast('Phone speech engine did not play. Check Android Text-to-speech output and media volume.', 'amber');
+                    synth.speak(ready);
+                    return true;
+                } catch (e) {
+                    this.showToast('Voice engine could not start. Check Android Text-to-speech settings.', 'amber');
+                    return false;
+                }
+            },
+
+            speakProximityAlert(message, key) {
+                if (!('speechSynthesis' in window)) return false;
+                const now = Date.now();
+                const pendingAt = this.speechAlertPending[key] || 0;
+                if (pendingAt && now - pendingAt < 12000) return false;
+                const lastAt = this.speechAlertLastAttempt[key] || 0;
+                if (now - lastAt < 8000) return false;
+                this.speechAlertPending[key] = now;
+                this.speechAlertLastAttempt[key] = now;
+                try {
+                    const synth = window.speechSynthesis;
+                    const utterance = new SpeechSynthesisUtterance(message);
+                    utterance.lang = 'en-IN';
+                    utterance.rate = 0.95;
+                    const voices = synth.getVoices ? synth.getVoices() : [];
+                    const chosen = voices.find(v => /^en-IN$/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+                    if (chosen) utterance.voice = chosen;
+                    utterance.onstart = () => {
+                        this.state.proximityAlertState[key] = true;
+                        delete this.speechAlertPending[key];
+                    };
+                    utterance.onend = () => { delete this.speechAlertPending[key]; };
+                    utterance.onerror = () => {
+                        delete this.speechAlertPending[key];
+                        this.showToast('Voice alert could not play. Keep PATHRAKSHA open and check Android Text-to-speech.', 'amber');
+                    };
+                    if (synth.paused) synth.resume();
+                    synth.speak(utterance);
+                    return true;
+                } catch (e) {
+                    delete this.speechAlertPending[key];
+                    return false;
+                }
+            },
+
             toggleLiveGPS() {
                 const buttons = [document.getElementById('btn-live-gps'), document.getElementById('btn-hud-live-gps')].filter(Boolean);
                 const homeAlertsButton = document.getElementById('btn-home-live-alerts');
@@ -1752,40 +1843,22 @@
                 this.state.gpsTrackingActive = true;
                 buttons.forEach(button => { button.textContent = 'Stop Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-bold active:scale-95 transition'; });
                 if (homeAlertsButton) { homeAlertsButton.textContent = 'Stop Live Alerts'; homeAlertsButton.className = 'px-2 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[9px] font-extrabold shrink-0'; }
-                if (hint) { hint.textContent = 'Live GPS running. Keep this page open and Location enabled.'; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
+                if (hint) { hint.textContent = 'Live GPS starting… checking a recent location first, then refining with high-accuracy GPS. Keep PATHRAKSHA open for reliable alerts.'; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
                 if (errLoc) errLoc.classList.add('hidden');
+                // A recent cached/network location can paint the screen sooner while
+                // the high-accuracy watch obtains a better GPS fix. It is labelled
+                // with its accuracy and will be replaced by newer readings.
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    if (this.state.gpsTrackingActive) this.applyLiveGPSPosition(pos, 'quick');
+                }, () => {}, { enableHighAccuracy: false, timeout: 5000, maximumAge: 15000 });
                 this.state.gpsWatchId = navigator.geolocation.watchPosition((pos) => {
-                    const lat = Number(pos.coords.latitude.toFixed(6));
-                    const lng = Number(pos.coords.longitude.toFixed(6));
-                    const accuracy = Math.round(pos.coords.accuracy || 0);
-                    this.state.userGPS = { lat, lng, accuracy };
-                    this.state.gpsError = '';
-                    if (latField) latField.value = lat;
-                    if (lngField) lngField.value = lng;
-                    if (locField && (!locField.value.trim() || /^GPS Sector \(/i.test(locField.value.trim()))) locField.value = `GPS Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-                    const liveStamp = new Date(pos.timestamp).toLocaleTimeString();
-                    const liveStatus = `LIVE GPS • ${lat.toFixed(6)}, ${lng.toFixed(6)} • accuracy ±${accuracy}m • updated ${liveStamp}`;
-                    if (hint) { hint.textContent = liveStatus; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
-                    const coord = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-                    const home = document.getElementById('home-gps-chip');
-                    const map = document.getElementById('map-gps-readout');
-                    const hud = document.getElementById('hud-gps-status-text');
-                    const profile = document.getElementById('profile-gps-status');
-                    if (home) { home.textContent = `GPS: ${coord}`; home.className = 'text-[10px] font-mono text-lime-400'; }
-                    if (map) map.textContent = `User GPS: ${coord}`;
-                    if (hud) hud.textContent = `Live GPS tracking (${lat.toFixed(6)}, ${lng.toFixed(6)}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
-                    if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
-                    this.updateRealMapUserMarker();
-                    this.state.hudIndex = 0;
-                    this.renderHome();
-                    this.renderMap();
-                    this.renderHUD();
-                    this.checkAutomaticProximityAlerts();
+                    if (!this.state.gpsTrackingActive) return;
+                    this.applyLiveGPSPosition(pos, 'high-accuracy');
                 }, (err) => {
                     const msg = this.getGeolocationErrorMessage(err);
                     if (hint) { hint.textContent = msg; hint.className = 'text-[10px] text-amber-400'; }
                     if (errLoc) { errLoc.textContent = msg; errLoc.classList.remove('hidden'); }
-                }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+                }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 });
                 this.showToast('Live GPS started. Waiting for location updates…', 'lime');
             },
 
@@ -2071,19 +2144,12 @@
                 this.renderProfile();
                 if (!this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
                     try { window.speechSynthesis.cancel(); } catch (e) {}
-                } else if (this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
-                    // Clear alerts previously encountered while voice was disabled.
+                    this.speechAlertPending = {};
+                } else if (this.state.settings.voiceAlerts) {
                     this.state.proximityAlertState = {};
-                    // User tap is the best opportunity to unlock Android browser speech.
-                    try {
-                        window.speechSynthesis.cancel();
-                        const ready = new SpeechSynthesisUtterance('PATHRAKSHA voice alerts enabled.');
-                        ready.lang = 'en-IN';
-                        ready.rate = 0.95;
-                        window.speechSynthesis.speak(ready);
-                    } catch (e) {
-                        this.showToast('Voice engine could not start. Check Android text-to-speech settings.', 'amber');
-                    }
+                    this.speechAlertPending = {};
+                    this.speechAlertLastAttempt = {};
+                    this.unlockVoiceFromUserTap();
                     this.checkAutomaticProximityAlerts();
                 }
                 this.showToast(`Voice alerts ${this.state.settings.voiceAlerts ? 'ON' : 'OFF'}.`, 'lime');
@@ -2457,8 +2523,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.2.0') {
-                    url.searchParams.set('build', '1.2.0');
+                if (url.searchParams.get('build') !== '1.3.0') {
+                    url.searchParams.set('build', '1.3.0');
                     window.location.replace(url.toString());
                     return;
                 }
@@ -2470,8 +2536,12 @@
         });
 
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && window.App && window.App.state.activeScreen === 'hud') {
-                window.App.renderHUD();
+            if (!document.hidden && window.App) {
+                window.App.renderHome();
+                if (window.App.state.activeScreen === 'hud') window.App.renderHUD();
+                // Re-evaluate on return; browser background GPS/TTS suspension
+                // cannot be prevented by a webpage, but missed proximity checks
+                // are reprocessed as soon as the page becomes active again.
                 window.App.checkAutomaticProximityAlerts();
             }
         });
