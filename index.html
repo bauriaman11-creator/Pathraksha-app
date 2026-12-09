@@ -188,7 +188,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.1.9</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.2.0</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -688,7 +688,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.1.9</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.2.0</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Some advanced hardware and automatic vehicle-control features are planned for future development and are not active in this app version.</p>
                 </div>
@@ -736,7 +736,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.1.9 — AUTO-SELECT REAL REPORT ON HUD OPEN
+           PATHRAKSHA v1.2.0 — AUTO-SELECT REAL REPORT ON HUD OPEN
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -825,6 +825,7 @@
         ];
 
         const App = {
+            hudRefreshTimer: null,
             state: {
                 activeScreen: 'home',
                 navHistory: ['home'],
@@ -984,11 +985,31 @@
             },
 
             /* -------------------- NAVIGATION & HISTORY -------------------- */
+            startHUDRefresh() {
+                if (this.hudRefreshTimer) return;
+                this.hudRefreshTimer = window.setInterval(() => {
+                    if (this.state.activeScreen !== 'hud' || document.hidden) return;
+                    // Repaint the live distance and report details without requiring
+                    // the driver to press Next Alert.
+                    this.renderHUD();
+                    this.checkAutomaticProximityAlerts();
+                }, 1000);
+            },
+
+            stopHUDRefresh() {
+                if (this.hudRefreshTimer) {
+                    window.clearInterval(this.hudRefreshTimer);
+                    this.hudRefreshTimer = null;
+                }
+            },
+
             navigate(screen, pushHistory = true) {
                 const validScreens = ['home', 'map', 'report', 'hud', 'feed', 'profile'];
                 if (!validScreens.includes(screen)) screen = 'home';
 
                 this.state.activeScreen = screen;
+                if (screen === 'hud') this.startHUDRefresh();
+                else this.stopHUDRefresh();
 
                 // Toggle screen visibility
                 validScreens.forEach(s => {
@@ -1221,6 +1242,8 @@
                         const utterance = new SpeechSynthesisUtterance(msg);
                         utterance.lang = 'en-IN';
                         utterance.rate = 0.95;
+                        // Resume a paused Android speech queue before speaking.
+                        window.speechSynthesis.resume();
                         window.speechSynthesis.speak(utterance);
                     } catch (e) {}
                 }
@@ -1237,6 +1260,7 @@
                 }
                 if ('speechSynthesis' in window) {
                     this.state.settings.voiceAlerts = true;
+                    this.state.proximityAlertState = {};
                     this.saveSettingsToStorage();
                     this.renderHUD();
                     this.renderProfile();
@@ -1253,6 +1277,7 @@
                     this.showToast('This browser does not support voice alerts. GPS warnings will still appear on screen.', 'amber');
                 }
                 this.toggleLiveGPS();
+                this.checkAutomaticProximityAlerts();
             },
 
             toggleHeroSimulation() {
@@ -1751,6 +1776,7 @@
                     if (hud) hud.textContent = `Live GPS tracking (${lat.toFixed(6)}, ${lng.toFixed(6)}) • accuracy ±${accuracy}m • updated ${liveStamp}`;
                     if (profile) profile.textContent = `Live tracking (${coord}), ±${accuracy}m`;
                     this.updateRealMapUserMarker();
+                    this.state.hudIndex = 0;
                     this.renderHome();
                     this.renderMap();
                     this.renderHUD();
@@ -2046,6 +2072,8 @@
                 if (!this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
                     try { window.speechSynthesis.cancel(); } catch (e) {}
                 } else if (this.state.settings.voiceAlerts && 'speechSynthesis' in window) {
+                    // Clear alerts previously encountered while voice was disabled.
+                    this.state.proximityAlertState = {};
                     // User tap is the best opportunity to unlock Android browser speech.
                     try {
                         window.speechSynthesis.cancel();
@@ -2056,6 +2084,7 @@
                     } catch (e) {
                         this.showToast('Voice engine could not start. Check Android text-to-speech settings.', 'amber');
                     }
+                    this.checkAutomaticProximityAlerts();
                 }
                 this.showToast(`Voice alerts ${this.state.settings.voiceAlerts ? 'ON' : 'OFF'}.`, 'lime');
             },
@@ -2428,10 +2457,22 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.1.9') {
-                    url.searchParams.set('build', '1.1.9');
+                if (url.searchParams.get('build') !== '1.2.0') {
+                    url.searchParams.set('build', '1.2.0');
                     window.location.replace(url.toString());
+                    return;
                 }
+            }
+            if (window.App && window.App.state.activeScreen === 'hud') {
+                window.App.renderHUD();
+                window.App.checkAutomaticProximityAlerts();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && window.App && window.App.state.activeScreen === 'hud') {
+                window.App.renderHUD();
+                window.App.checkAutomaticProximityAlerts();
             }
         });
 
@@ -2597,6 +2638,9 @@
                 const samples = (window.App?.state?.hazards || []).filter(h => h.isSample);
                 if (window.App) {
                     window.App.state.hazards = [...merged, ...samples];
+                    // New/changed reports should immediately become eligible for the
+                    // nearest-hazard HUD view; no manual Next Alert tap is needed.
+                    window.App.state.hudIndex = 0;
                     window.App.saveUserReportsToStorage();
                     window.App.renderAll();
                     if (window.App.state.userGPS) window.App.checkAutomaticProximityAlerts();
