@@ -188,7 +188,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.3.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.3.1</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -219,7 +219,7 @@
                     <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">Road Safety System</span>
                     <div class="flex items-center gap-2 min-w-0">
                         <span id="home-gps-chip" class="text-[10px] font-mono text-slate-400 truncate">GPS: Waiting...</span>
-                        <button type="button" id="btn-home-live-alerts" onclick="App.startHomeLiveAlerts()" class="px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0">Start Live Alerts</button>
+                        <button type="button" id="btn-home-live-gps" onclick="App.toggleHomeLiveGPS()" class="px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0">Start Live GPS</button>
                     </div>
                 </div>
 
@@ -688,7 +688,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.3.0</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.3.1</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">GPS proximity alerts estimate straight-line distance; they do not confirm lane, direction of travel, or actual braking. Keep PATHRAKSHA open in the foreground during testing. Android browsers may pause GPS or speech when the app is in the background or the screen is locked. Sensor-based pothole detection and automatic vehicle control are not active in this app version.</p>
                 </div>
@@ -736,7 +736,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.3.0 — AUTO-SELECT REAL REPORT ON HUD OPEN
+           PATHRAKSHA v1.3.1 — AUTO-SELECT REAL REPORT ON HUD OPEN
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -826,6 +826,7 @@
 
         const App = {
             hudRefreshTimer: null,
+            liveRefreshTimer: null,
             speechAlertPending: {},
             speechAlertLastAttempt: {},
             state: {
@@ -1258,10 +1259,13 @@
             },
 
             /* -------------------- SCREEN 1: HOME DASHBOARD -------------------- */
-            startHomeLiveAlerts() {
-                // Do not stop GPS if it was already started from the HUD/Map.
-                // A direct tap also gives Android Chrome its best opportunity to
-                // unlock speech synthesis for later proximity callbacks.
+            toggleHomeLiveGPS() {
+                // Home is the single, obvious control for starting/stopping GPS.
+                // Starting from a direct tap also unlocks Android browser speech.
+                if (this.state.gpsTrackingActive) {
+                    this.toggleLiveGPS();
+                    return;
+                }
                 this.state.settings.voiceAlerts = true;
                 this.state.proximityAlertState = {};
                 this.speechAlertPending = {};
@@ -1270,8 +1274,7 @@
                 this.renderHUD();
                 this.renderProfile();
                 this.unlockVoiceFromUserTap();
-                if (!this.state.gpsTrackingActive) this.toggleLiveGPS();
-                else this.showToast('Live GPS is already running. Voice alerts enabled.', 'lime');
+                this.toggleLiveGPS();
                 this.checkAutomaticProximityAlerts();
             },
 
@@ -1314,6 +1317,13 @@
             },
 
             renderHome() {
+                const homeGPSButton = document.getElementById('btn-home-live-gps');
+                if (homeGPSButton) {
+                    homeGPSButton.textContent = this.state.gpsTrackingActive ? 'Stop Live GPS' : 'Start Live GPS';
+                    homeGPSButton.className = this.state.gpsTrackingActive
+                        ? 'px-2 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[9px] font-extrabold shrink-0'
+                        : 'px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0';
+                }
                 const userReports = this.state.hazards.filter(h => !h.isSample);
                 const activeUserHazards = userReports.filter(h => h.severity !== 'Cleared');
                 const highSeverityCount = this.state.hazards.filter(h => h.severity === 'High').length;
@@ -1818,7 +1828,7 @@
 
             toggleLiveGPS() {
                 const buttons = [document.getElementById('btn-live-gps'), document.getElementById('btn-hud-live-gps')].filter(Boolean);
-                const homeAlertsButton = document.getElementById('btn-home-live-alerts');
+                const homeGPSButton = document.getElementById('btn-home-live-gps');
                 const hint = document.getElementById('gps-status-hint');
                 const latField = document.getElementById('report-lat-field');
                 const lngField = document.getElementById('report-lng-field');
@@ -1828,8 +1838,9 @@
                     if (this.state.gpsWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(this.state.gpsWatchId);
                     this.state.gpsWatchId = null;
                     this.state.gpsTrackingActive = false;
+                    if (this.liveRefreshTimer) { window.clearInterval(this.liveRefreshTimer); this.liveRefreshTimer = null; }
                     buttons.forEach(button => { button.textContent = 'Start Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-surface-950 border border-surface-800 text-slate-300 text-[10px] font-bold active:scale-95 transition'; });
-                    if (homeAlertsButton) { homeAlertsButton.textContent = 'Start Live Alerts'; homeAlertsButton.className = 'px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0'; }
+                    if (homeGPSButton) { homeGPSButton.textContent = 'Start Live GPS'; homeGPSButton.className = 'px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0'; }
                     if (hint) { hint.textContent = 'Live GPS stopped. Last coordinates remain available.'; hint.className = 'text-[10px] text-slate-400'; }
                     this.showToast('Live GPS stopped.', 'amber');
                     return;
@@ -1841,8 +1852,17 @@
                     return;
                 }
                 this.state.gpsTrackingActive = true;
+                // Keep Home and HUD in sync even if a GPS callback or cloud update
+                // is delayed. Browser background throttling still applies.
+                if (this.liveRefreshTimer) window.clearInterval(this.liveRefreshTimer);
+                this.liveRefreshTimer = window.setInterval(() => {
+                    if (!this.state.gpsTrackingActive || document.hidden) return;
+                    this.renderHome();
+                    if (this.state.activeScreen === 'hud') this.renderHUD();
+                    this.checkAutomaticProximityAlerts();
+                }, 2000);
                 buttons.forEach(button => { button.textContent = 'Stop Live GPS'; button.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[10px] font-bold active:scale-95 transition'; });
-                if (homeAlertsButton) { homeAlertsButton.textContent = 'Stop Live Alerts'; homeAlertsButton.className = 'px-2 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[9px] font-extrabold shrink-0'; }
+                if (homeGPSButton) { homeGPSButton.textContent = 'Stop Live GPS'; homeGPSButton.className = 'px-2 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[9px] font-extrabold shrink-0'; }
                 if (hint) { hint.textContent = 'Live GPS starting… checking a recent location first, then refining with high-accuracy GPS. Keep PATHRAKSHA open for reliable alerts.'; hint.className = 'text-[10px] text-lime-400 font-semibold'; }
                 if (errLoc) errLoc.classList.add('hidden');
                 // A recent cached/network location can paint the screen sooner while
@@ -2523,8 +2543,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.3.0') {
-                    url.searchParams.set('build', '1.3.0');
+                if (url.searchParams.get('build') !== '1.3.1') {
+                    url.searchParams.set('build', '1.3.1');
                     window.location.replace(url.toString());
                     return;
                 }
