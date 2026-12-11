@@ -188,7 +188,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="text-sm font-black tracking-tight text-white truncate">PATHRAKSHA</h1>
-                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.3.1</span>
+                        <span class="px-1.5 py-0.5 rounded bg-lime-400/15 border border-lime-400/30 text-[9px] font-mono font-bold text-lime-400 uppercase shrink-0">v1.3.2</span>
                     </div>
                     <p class="text-[10px] text-slate-400 truncate">One Car Detects. Every Car Gets Protected.</p>
                 </div>
@@ -688,7 +688,7 @@
 
                 <!-- About -->
                 <div class="p-4 rounded-2xl bg-surface-900 border border-surface-800 space-y-2">
-                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.3.1</span></div>
+                    <div class="flex items-center justify-between"><h4 class="text-xs font-extrabold uppercase tracking-wider text-lime-400">About PATHRAKSHA</h4><span class="text-[10px] font-mono text-slate-400">v1.3.2</span></div>
                     <p class="text-xs text-slate-300 leading-relaxed"><strong>PATHRAKSHA — Smart Road Hazard Network</strong> (“One Car Detects. Every Car Gets Protected.”) helps drivers report potholes, damaged roads, waterlogging and debris.</p>
                     <p class="text-[10px] text-slate-400 leading-relaxed">GPS proximity alerts estimate straight-line distance; they do not confirm lane, direction of travel, or actual braking. Keep PATHRAKSHA open in the foreground during testing. Android browsers may pause GPS or speech when the app is in the background or the screen is locked. Sensor-based pothole detection and automatic vehicle control are not active in this app version.</p>
                 </div>
@@ -736,7 +736,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         /* =========================================================================
-           PATHRAKSHA v1.3.1 — AUTO-SELECT REAL REPORT ON HUD OPEN
+           PATHRAKSHA v1.3.2 — AUTO-SELECT REAL REPORT ON HUD OPEN
            Clean local storage persistence, Geolocation & Haversine proximity,
            Web Speech API voice alerts, and zero external runtime dependencies.
            ========================================================================= */
@@ -1324,13 +1324,14 @@
                         ? 'px-2 py-1 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[9px] font-extrabold shrink-0'
                         : 'px-2 py-1 rounded-lg bg-lime-400 text-navy-950 text-[9px] font-extrabold shrink-0';
                 }
+                // Home statistics count real user reports only; built-in DEMO samples are excluded.
                 const userReports = this.state.hazards.filter(h => !h.isSample);
                 const activeUserHazards = userReports.filter(h => h.severity !== 'Cleared');
-                const highSeverityCount = this.state.hazards.filter(h => h.severity === 'High').length;
+                const highSeverityCount = userReports.filter(h => h.severity === 'High').length;
 
                 document.getElementById('stat-saved-count').textContent = userReports.length;
                 document.getElementById('stat-high-count').textContent = highSeverityCount;
-                document.getElementById('stat-total-count').textContent = this.state.hazards.length;
+                document.getElementById('stat-total-count').textContent = activeUserHazards.length;
 
                 const card = document.getElementById('hero-status-card');
                 const pulseRing = document.getElementById('hero-pulse-ring');
@@ -2543,8 +2544,8 @@
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('build') !== '1.3.1') {
-                    url.searchParams.set('build', '1.3.1');
+                if (url.searchParams.get('build') !== '1.3.2') {
+                    url.searchParams.set('build', '1.3.2');
                     window.location.replace(url.toString());
                     return;
                 }
